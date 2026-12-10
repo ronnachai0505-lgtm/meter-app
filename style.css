@@ -182,3 +182,8 @@ label.f{font-size:.78rem;text-transform:none;letter-spacing:.01em;margin:14px 2p
 .seg button.on{background:var(--surface);color:var(--ink);box-shadow:var(--sh)}
 .brow.wrapb{flex-wrap:wrap}.btn.sec2{flex:1;background:var(--brand);box-shadow:none;height:44px;border-radius:12px;min-width:140px}
 #pwf{margin-top:6px}#pwf[hidden]{display:none}
+
+.tabs button{position:relative}.bdg{position:absolute;top:0;left:50%;margin-left:6px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--bad);color:#fff;font:700 .68rem/18px system-ui;text-align:center;font-style:normal}
+.by{font-weight:700;color:var(--brandDeep)}.by.me{color:var(--ok)}
+#own{margin:12px 0 0}
+.sby{color:var(--mute);font-size:.74rem}

@@ -105,7 +105,20 @@ function sentMs(s) { s = String(s || ""); let t = Date.parse(s.replace(" ", "T")
 function stale(i) { const t = sentMs(i.sent); return (i.status === "waiting" || i.status === "reading") && !isNaN(t) && Date.now() - t > MANUAL_MS; }
 function setItems(list) { const old = {}; items.forEach(i => old[i.id] = i); items = list.map(i => { i.date = nd(i.date); if (!wk.online && stale(i)) { i.status = "done"; i.manual = true; i.result = i.result || {}; } const o = old[i.id]; if (o && i.status === "done") { i.pick = o.pick; i.val = o.val; i.dup = o.dup; i.sel = o.sel; } return i; }); schedule(); }
 async function refresh() { const j = await api("list"); wk = j.worker || wk; setItems(j.items); snap(); }
-function schedule() { clearTimeout(pollT); if (!me) return; if (items.some(i => i.status === "waiting" || i.status === "reading")) pollT = setTimeout(async () => { try { await refresh(); if (tab === "send") paintItems(); } catch (e) {} }, 5000); }
+/* ทุกคนเห็นรูปของทุกคนร่วมกัน: ดึงรายการใหม่เป็นระยะ (5 วิ ถ้ามีรูปกำลังอ่าน, ไม่เช่นนั้น 15 วิ) แล้ววาดใหม่เฉพาะเมื่อมีอะไรเปลี่ยน */
+let sig = "", ownF = ls.get("mown") || "all";
+const sigOf = () => items.map(i => i.id + i.status).join(",");
+const vis = () => ownF === "me" && me ? items.filter(i => i.user === me.user) : items;
+const pendN = () => items.filter(i => i.status === "done" || i.status === "error").length;
+function badge() { const b = document.querySelector('.tabs [data-t="send"]'); if (!b) return; let e = b.querySelector(".bdg"), n = pendN(); if (!n) { if (e) e.remove(); return; } if (!e) { e = document.createElement("i"); e.className = "bdg"; b.appendChild(e); } e.textContent = n; }
+async function poll() {
+  if (!me) return;
+  try { await refresh(); } catch (e) { schedule(); return; }
+  const s2 = sigOf();
+  if (s2 !== sig) { sig = s2; const a = document.activeElement, typing = a && a.closest && a.closest("#list") && /INPUT|SELECT/.test(a.tagName); if (tab === "send" && !typing) paintItems(); else if (tab === "home") homeView(); badge(); }
+}
+function schedule() { clearTimeout(pollT); if (!me) return; const fast = items.some(i => i.status === "waiting" || i.status === "reading"); pollT = setTimeout(() => { if (document.hidden) schedule(); else poll(); }, fast ? 5000 : 15000); }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && me) poll(); });
 
 /* ---------- เฟรมหลัก ---------- */
 function render() {
@@ -113,7 +126,7 @@ function render() {
   const tb = [["home", "home", "เมนู"], ["send", "camera", "ส่งรูป"], ["sum", "sheet", "สรุป"]].concat(me.role === "admin" ? [["adm", "users", "ผู้ใช้"]] : []);
   $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo">${ic("gauge")}</span>จดมิเตอร์</div><div class="rt2"><button class="iconbtn" id="acct" aria-label="บัญชีของฉัน"><span class="av">${esc((me.name || me.user || "?").charAt(0).toUpperCase())}</span><span class="an">${esc(me.name)}</span>${ic("cd", "s")}</button></div></div>
   <div class="view" id="body"></div><div id="barbox"></div>
-  <nav class="tabs">${tb.map(([k, i, l]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${ic(i)}${l}</button>`).join("")}</nav>`;
+  <nav class="tabs">${tb.map(([k, i, l]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${ic(i)}${l}${k === "send" && pendN() ? `<i class="bdg">${pendN()}</i>` : ""}</button>`).join("")}</nav>`;
   wireTheme();
   $("#acct").onclick = openAcct;
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
@@ -122,8 +135,8 @@ function render() {
 }
 function homeView() {
   $("#barbox").innerHTML = "";
-  const w = items.filter(i => i.status === "waiting" || i.status === "reading").length, ck = items.filter(i => i.status === "done").length;
-  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
+  const w = items.filter(i => i.status === "waiting" || i.status === "reading").length, ck = items.filter(i => i.status === "done").length, ot = items.filter(i => i.status === "done" && i.user !== me.user).length;
+  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${ot ? `<span class="chip">ของคนอื่น ${ot}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
   <button class="card modcard" data-go="send"><span class="qi">${ic("camera")}</span><div><b>ส่งรูปมิเตอร์</b><small>ถ่าย/เลือกรูป ตัวอ่านกรอกเลขให้ แล้วตรวจและบันทึกลงชีท</small></div>${ic("cr")}</button>
   <button class="card modcard" data-go="sum"><span class="qi">${ic("sheet")}</span><div><b>สรุปเลขมิเตอร์</b><small>ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom</small></div>${ic("cr")}</button>
   ${me.role === "admin" ? `<button class="card modcard" data-go="adm"><span class="qi">${ic("users")}</span><div><b>จัดการผู้ใช้</b><small>อนุมัติรหัสพนักงานที่สมัครใหม่</small></div>${ic("cr")}</button>` : ""}`;
@@ -338,7 +351,7 @@ function sendView() {
   <div class="up" id="drop">${ic("up", "big")}<b>ถ่ายรูป / เลือกรูปมิเตอร์</b><div class="hint">เลือกได้หลายรูปพร้อมกัน หรือลากมาวางที่นี่</div>
   <input type="file" id="f" accept="image/&#42;" multiple hidden><button class="btn sm" id="pick" style="margin:0 auto">${ic("camera", "s")}เลือกรูป</button></div>
   <div class="err" id="ue"></div><div class="hint" id="prog" style="color:var(--mute);font-size:.85rem"></div></div>
-  <div class="flt" id="flt"></div><div id="list"></div>`;
+  <div class="smode" id="own"></div><div class="flt" id="flt"></div><div id="list"></div>`;
   $("#pick").onclick = () => $("#f").click(); $("#f").onchange = e => upload([...e.target.files]);
   const d = $("#drop"); d.ondragover = e => { e.preventDefault(); d.classList.add("on"); }; d.ondragleave = () => d.classList.remove("on");
   d.ondrop = e => { e.preventDefault(); d.classList.remove("on"); upload([...e.dataTransfer.files]); };
@@ -387,11 +400,11 @@ function card(it) {
   const r = it.result || {};
   const dx = it.status === "done" ? evalItem(it) : null, rdy = dx && dx.can;
   const th = `<img class="th" data-img="${it.id}" src="${img[it.id] || ""}" alt="">`;
-  const meta = `${rdy ? `<input type="checkbox" class="sel" ${it.sel ? "checked" : ""}>` : ""}<span class="st ${rdy ? "ready" : it.status === "done" ? "chk" : it.status}">${rdy ? "พร้อมบันทึก" : it.status === "done" ? "รอยืนยัน" : (SN[it.status] || it.status)}</span><span class="fn">${esc(it.file)}${me.role === "admin" ? " · " + esc(it.user) : ""}</span>`;
-  const rmb = `<button class="x rm" title="ลบรูป">${ic("trash", "s")}</button>`;
+  const meta = `${rdy ? `<input type="checkbox" class="sel" ${it.sel ? "checked" : ""}>` : ""}<span class="st ${rdy ? "ready" : it.status === "done" ? "chk" : it.status}">${rdy ? "พร้อมบันทึก" : it.status === "done" ? "รอยืนยัน" : (SN[it.status] || it.status)}</span><span class="fn"><b class="by${it.user === me.user ? " me" : ""}">${it.user === me.user ? "ของฉัน" : esc(it.user)}</b> · ${esc(it.file)}</span>`;
+  const rmb = it.user === me.user || me.role === "admin" ? `<button class="x rm" title="ลบรูป">${ic("trash", "s")}</button>` : "";
   if (it.status === "saved") {
     const sv = it.saved || { meter: r.label || "", value: it.val }, m = mById(sv.meter);
-    return `<div class="card r sv" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}</div><div class="saved-row"><span>${ic("check", "s")} ${esc(sv.meter)}${m ? " · " + esc(m.name) : ""}</span><b>${esc(sv.value != null ? sv.value : "")}</b></div></div></div>`;
+    return `<div class="card r sv" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}</div><div class="saved-row"><span>${ic("check", "s")} ${esc(sv.meter)}${m ? " · " + esc(m.name) : ""}${sv.by ? `<small class="sby"> · บันทึกโดย ${esc(sv.by)}</small>` : ""}</span><b>${esc(sv.value != null ? sv.value : "")}</b></div></div></div>`;
   }
   if (it.status === "done") {
     const x = evalItem(it), mid = guess(it);
@@ -407,23 +420,26 @@ const isReady = i => i.status === "done" && evalItem(i).can;
 const FL = { check: i => (i.status === "done" && !isReady(i)) || i.status === "error", ready: isReady, saved: i => i.status === "saved", all: () => true };
 const FT = [["check", "รอยืนยัน"], ["ready", "พร้อมบันทึก"], ["saved", "บันทึกแล้ว"], ["all", "ทั้งหมด"]];
 function paintFlt() {
-  $("#flt").innerHTML = FT.map(([k, t]) => `<button class="${flt === k ? "on" : ""}" data-k="${k}">${t} ${items.filter(FL[k]).length}</button>`).join("");
+  const mineN = items.filter(i => i.user === me.user).length;
+  $("#own").innerHTML = `<button data-o="all" class="${ownF === "all" ? "on" : ""}">ทุกคน ${items.length}</button><button data-o="me" class="${ownF === "me" ? "on" : ""}">ของฉัน ${mineN}</button>`;
+  document.querySelectorAll("#own button").forEach(b => b.onclick = () => { ownF = b.dataset.o; ls.set("mown", ownF); paintItems(); });
+  $("#flt").innerHTML = FT.map(([k, t]) => `<button class="${flt === k ? "on" : ""}" data-k="${k}">${t} ${vis().filter(FL[k]).length}</button>`).join("");
   document.querySelectorAll("#flt button").forEach(b => b.onclick = () => { flt = b.dataset.k; paintItems(); });
 }
 function paintItems() {
   const L = $("#list"); if (!L) return;
   if (!window.__fltSet) { window.__fltSet = 1; if (!items.some(FL.check) && items.some(FL.ready)) flt = "ready"; }
   const ord = { done: 0, error: 1, reading: 2, waiting: 3, saved: 4 };
-  const list = items.filter(FL[flt]).sort((a, b) => (ord[a.status] - ord[b.status]) || (guess(a) > guess(b) ? 1 : -1));
+  const list = vis().filter(FL[flt]).sort((a, b) => (ord[a.status] - ord[b.status]) || (guess(a) > guess(b) ? 1 : -1));
   paintFlt();
   L.innerHTML = list.length ? list.map(card).join("") : '<div class="empty">ไม่มีรายการ</div>';
   list.forEach(wire); paintHero(); paintBar();
 }
 function paintHero() {
   const H = $("#hero"); if (!H) return;
-  const t = today(), mine = items.filter(i => i.date === t), n = mine.length, s = mine.filter(i => i.status === "saved").length, w = mine.filter(i => i.status === "waiting" || i.status === "reading").length, rd = mine.filter(i => i.status === "done").length;
+  const t = today(), mine = items.filter(i => i.date === t), n = mine.length, s = mine.filter(i => i.status === "saved").length, w = mine.filter(i => i.status === "waiting" || i.status === "reading").length, rd = items.filter(i => i.status === "done").length, oth = items.filter(i => i.status === "done" && i.user !== me.user).length;
   const pct = n ? s / n : 0, circ = 2 * Math.PI * 38;
-  H.innerHTML = (wk.online || !items.some(i => i.manual) ? "" : `<div class="msg warn offl">${ic("warn", "s")}<span>ตัวอ่านรูปออฟไลน์ รูปที่รอเกิน 2 นาทีให้กรอกเลขเองจากรูป</span></div>`) + `<div class="hero"><div><div class="eyebrow">วันนี้ ${t}</div><h2>${s}/${n} บันทึกแล้ว</h2><div class="chips"><span class="chip">รออ่าน ${w}</span><span class="chip">รอตรวจ ${rd}</span></div></div>
+  H.innerHTML = (wk.online || !items.some(i => i.manual) ? "" : `<div class="msg warn offl">${ic("warn", "s")}<span>ตัวอ่านรูปออฟไลน์ รูปที่รอเกิน 2 นาทีให้กรอกเลขเองจากรูป</span></div>`) + `<div class="hero"><div><div class="eyebrow">วันนี้ ${t}</div><h2>${s}/${n} บันทึกแล้ว</h2><div class="chips"><span class="chip">รออ่าน ${w}</span><span class="chip">รอตรวจ ${rd}</span>${oth ? `<span class="chip">ของคนอื่น ${oth}</span>` : ""}</div></div>
   <svg class="ring" viewBox="0 0 92 92"><circle class="rb" cx="46" cy="46" r="38"/><circle class="rf" cx="46" cy="46" r="38" stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - pct)}"/><text x="46" y="52" text-anchor="middle">${Math.round(pct * 100)}%</text></svg></div>`;
 }
 function bulk() { const rd = items.filter(isReady); rd.forEach(i => { if (!i.sel) i.sel = false; }); return { rd, sel: rd.filter(i => i.sel), wait: items.filter(i => i.status === "done" && !isReady(i)).length, busy: items.filter(i => i.status === "waiting" || i.status === "reading").length }; }
