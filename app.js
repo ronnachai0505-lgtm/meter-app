@@ -59,7 +59,7 @@ async function start() {
   await refresh(); render();
 }
 const nd = d => /^\d{4}-\d\d-\d\d$/.test(d) ? d : (isNaN(new Date(d)) ? today() : new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" }));
-let flt = "todo";
+let flt = "check";
 async function refresh() { const old = {}; items.forEach(i => old[i.id] = i); items = (await api("list")).items.map(i => { i.date = nd(i.date); const o = old[i.id]; if (o && i.status === "done") { i.pick = o.pick; i.val = o.val; i.tick = o.tick; i.dup = o.dup; } return i; }); schedule(); }
 function schedule() { clearTimeout(pollT); if (!me) return; if (items.some(i => i.status === "waiting" || i.status === "reading")) pollT = setTimeout(async () => { try { await refresh(); if (tab === "send") paintItems(); } catch (e) {} }, 5000); }
 
@@ -123,12 +123,13 @@ function evalItem(it) {
     else msg("ok", "check", `ครั้งก่อน ${p.value} (${p.date}) เพิ่ม ${+(v - p.value).toFixed(3)}`); }
   if (it.dup) msg("warn", "warn", it.dup);
   if (needTick) html += `<label class="chk"><input type="checkbox" class="tk" ${it.tick ? "checked" : ""}>ตรวจกับรูปแล้ว ถูกต้อง</label>`;
-  return { html, can: !!mid && !bad && (!needTick || !!it.tick) };
+  return { html, need: needTick || bad || !mid, can: !!mid && !bad && (!needTick || !!it.tick) };
 }
 function card(it) {
   const r = it.result || {};
+  const dx = it.status === "done" ? evalItem(it) : null, rdy = dx && !dx.need;
   const th = `<img class="th" data-img="${it.id}" src="${img[it.id] || ""}" alt="">`;
-  const meta = `<span class="st ${it.status}">${SN[it.status] || it.status}</span><span class="fn">${esc(it.file)}${me.role === "admin" ? " · " + esc(it.user) : ""}</span>`;
+  const meta = `<span class="st ${rdy ? "ready" : it.status === "done" ? "chk" : it.status}">${rdy ? "พร้อมบันทึก" : it.status === "done" ? "ต้องตรวจ" : (SN[it.status] || it.status)}</span><span class="fn">${esc(it.file)}${me.role === "admin" ? " · " + esc(it.user) : ""}</span>`;
   const rmb = `<button class="x rm" title="ลบรูป">${ic("trash", "s")}</button>`;
   if (it.status === "saved") {
     const sv = it.saved || { meter: r.label || "", value: it.val }, m = mById(sv.meter);
@@ -144,14 +145,19 @@ function card(it) {
   }
   return `<div class="card r" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}${rmb}</div>${it.status === "error" ? `<div class="msg bad">${esc(r.error || "")}</div>` : ""}</div></div>`;
 }
-const FL = { todo: i => i.status !== "saved", saved: i => i.status === "saved", all: () => true };
+const isReady = i => i.status === "done" && !evalItem(i).need;
+const FL = { check: i => (i.status === "done" && !isReady(i)) || i.status === "error", ready: isReady, saved: i => i.status === "saved", all: () => true };
+const FT = [["check", "ต้องตรวจ"], ["ready", "พร้อมบันทึก"], ["saved", "บันทึกแล้ว"], ["all", "ทั้งหมด"]];
+function paintFlt() {
+  $("#flt").innerHTML = FT.map(([k, t]) => `<button class="${flt === k ? "on" : ""}" data-k="${k}">${t} ${items.filter(FL[k]).length}</button>`).join("");
+  document.querySelectorAll("#flt button").forEach(b => b.onclick = () => { flt = b.dataset.k; paintItems(); });
+}
 function paintItems() {
   const L = $("#list"); if (!L) return;
-  const cnt = k => items.filter(FL[k]).length;
+  if (!window.__fltSet) { window.__fltSet = 1; if (!items.some(FL.check) && items.some(FL.ready)) flt = "ready"; }
   const ord = { done: 0, error: 1, reading: 2, waiting: 3, saved: 4 };
   const list = items.filter(FL[flt]).sort((a, b) => (ord[a.status] - ord[b.status]) || (guess(a) > guess(b) ? 1 : -1));
-  $("#flt").innerHTML = [["todo", "ยังไม่บันทึก"], ["saved", "บันทึกแล้ว"], ["all", "ทั้งหมด"]].map(([k, t]) => `<button class="${flt === k ? "on" : ""}" data-k="${k}">${t} ${cnt(k)}</button>`).join("");
-  document.querySelectorAll("#flt button").forEach(b => b.onclick = () => { flt = b.dataset.k; paintItems(); });
+  paintFlt();
   L.innerHTML = list.length ? list.map(card).join("") : '<div class="empty">ไม่มีรายการ</div>';
   list.forEach(wire); paintHero(); paintBar();
 }
@@ -182,9 +188,9 @@ function wire(it) {
   const rm = c.querySelector(".rm"); if (rm) rm.onclick = doRm;
   if (it.status !== "done") return;
   const m = c.querySelector(".m"), v = c.querySelector(".v"), ca = c.querySelector(".ca");
-  const redo = () => { it.pick = m.value; it.val = v.value; it.dup = ""; const x = evalItem(it); ca.innerHTML = x.html; const tk = ca.querySelector(".tk"); if (tk) tk.onchange = () => { it.tick = tk.checked; paintBar(); }; paintBar(); };
+  const redo = () => { it.pick = m.value; it.val = v.value; it.dup = ""; const x = evalItem(it); ca.innerHTML = x.html; const tk = ca.querySelector(".tk"); if (tk) tk.onchange = () => { it.tick = tk.checked; paintBar(); paintFlt(); }; paintBar(); paintFlt(); };
   m.onchange = () => { it.tick = false; redo(); }; v.oninput = () => { it.tick = false; redo(); };
-  const tk = ca.querySelector(".tk"); if (tk) tk.onchange = () => { it.tick = tk.checked; paintBar(); };
+  const tk = ca.querySelector(".tk"); if (tk) tk.onchange = () => { it.tick = tk.checked; paintBar(); paintFlt(); };
 }
 async function saveAll() {
   if (saving) return; const b = bulk(); if (!b.dn.length || b.busy || b.bad) return;
