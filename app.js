@@ -54,7 +54,7 @@ function logout() { tok = ""; ls.del("mtok"); ls.del("msnap"); me = null; clearT
 function loginView(mode) {
   $("#app").innerHTML = `<div class="login"><div class="lt">${langBtn()}${themeBtn()}</div><div class="logo">${ic("gauge")}</div>
   <h1>แอป<b>จดมิเตอร์</b></h1><svg class="wave" viewBox="0 0 150 12"><path d="M2 6 Q 14 -2 26 6 T 50 6 T 74 6 T 98 6 T 122 6 T 148 6"/></svg>
-  <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"} · เวอร์ชัน 13</div>
+  <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"} · เวอร์ชัน 14</div>
   <div class="lcard">
   <label class="f">รหัสพนักงาน</label><input class="in" id="u" autocapitalize="characters" autocomplete="username" placeholder="เช่น CH-1232">
   ${mode === "up" ? '<label class="f">ชื่อที่แสดง</label><input class="in" id="n" placeholder="ชื่อ-สกุล (แสดงในรายการ)">' : ""}
@@ -107,7 +107,7 @@ function render() {
 function homeView() {
   $("#barbox").innerHTML = "";
   const w = items.filter(i => i.status === "waiting" || i.status === "reading").length, ck = items.filter(i => i.status === "done").length;
-  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์ · เวอร์ชัน 13</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
+  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์ · เวอร์ชัน 14</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
   <button class="card modcard" data-go="send"><span class="qi">${ic("camera")}</span><div><b>ส่งรูปมิเตอร์</b><small>ถ่าย/เลือกรูป ตัวอ่านกรอกเลขให้ แล้วตรวจและบันทึกลงชีท</small></div>${ic("cr")}</button>
   <button class="card modcard" data-go="sum"><span class="qi">${ic("sheet")}</span><div><b>สรุปเลขมิเตอร์</b><small>ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom</small></div>${ic("cr")}</button>
   ${me.role === "admin" ? `<button class="card modcard" data-go="adm"><span class="qi">${ic("users")}</span><div><b>จัดการผู้ใช้</b><small>อนุมัติรหัสพนักงานที่สมัครใหม่</small></div>${ic("cr")}</button>` : ""}`;
@@ -355,7 +355,7 @@ function evalItem(it) {
   let html = "", needTick = r.value == null || r.how === "disagree" || !!lookGuess, bad = false;
   const msg = (k, ico, t) => html += `<div class="msg ${k}">${ic(ico, "s")}<span>${t}</span></div>`;
   if (lookGuess && mid === r.look) msg("warn", "warn", "เดามิเตอร์จากหน้าตา ตรวจกับรูป");
-  if (r.how === "cloud") { msg("warn", "warn", "อ่านโดยตัวอ่านสำรองบนคลาวด์ ตรวจเลข/ทศนิยมกับรูป"); needTick = true; }
+  if (r.how === "cloud") { msg("warn", "warn", "อ่านโดย AI บนคลาวด์ ตรวจเลข/ทศนิยมกับรูป"); needTick = true; }
   if (r.how === "disagree") msg("warn", "warn", "การอ่านสองวิธีไม่ตรงกัน ดูรูปแล้วเลือกค่าที่ถูก");
   else if (r.value == null && r.suggest != null) msg("warn", "warn", "ข้อเสนอจากตัวอ่าน ตรวจเลข/ทศนิยมกับรูป");
   else if (r.value == null) msg("bad", "warn", "อ่านเลขไม่ได้ กรอกเอง");
@@ -408,7 +408,7 @@ function paintHero() {
   const H = $("#hero"); if (!H) return;
   const t = today(), mine = items.filter(i => i.date === t), n = mine.length, s = mine.filter(i => i.status === "saved").length, w = mine.filter(i => i.status === "waiting" || i.status === "reading").length, rd = mine.filter(i => i.status === "done").length;
   const pct = n ? s / n : 0, circ = 2 * Math.PI * 38;
-  H.innerHTML = (wk.online ? "" : `<div class="msg warn offl">${ic("warn", "s")}<span>ตัวอ่านรูปออฟไลน์ รูปที่รอเกิน 2 นาทีให้กรอกเลขเองจากรูป</span></div>`) + `<div class="hero"><div><div class="eyebrow">วันนี้ ${t}</div><h2>${s}/${n} บันทึกแล้ว</h2><div class="chips"><span class="chip">รออ่าน ${w}</span><span class="chip">รอตรวจ ${rd}</span></div></div>
+  H.innerHTML = (wk.online || !items.some(i => i.manual) ? "" : `<div class="msg warn offl">${ic("warn", "s")}<span>ตัวอ่านรูปออฟไลน์ รูปที่รอเกิน 2 นาทีให้กรอกเลขเองจากรูป</span></div>`) + `<div class="hero"><div><div class="eyebrow">วันนี้ ${t}</div><h2>${s}/${n} บันทึกแล้ว</h2><div class="chips"><span class="chip">รออ่าน ${w}</span><span class="chip">รอตรวจ ${rd}</span></div></div>
   <svg class="ring" viewBox="0 0 92 92"><circle class="rb" cx="46" cy="46" r="38"/><circle class="rf" cx="46" cy="46" r="38" stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - pct)}"/><text x="46" y="52" text-anchor="middle">${Math.round(pct * 100)}%</text></svg></div>`;
 }
 function bulk() { const rd = items.filter(isReady); rd.forEach(i => { if (!i.sel) i.sel = false; }); return { rd, sel: rd.filter(i => i.sel), wait: items.filter(i => i.status === "done" && !isReady(i)).length, busy: items.filter(i => i.status === "waiting" || i.status === "reading").length }; }
