@@ -188,3 +188,4 @@ label.f{font-size:.78rem;text-transform:none;letter-spacing:.01em;margin:14px 2p
 #own{margin:12px 0 0}
 .sby{color:var(--mute);font-size:.74rem}
 .fixb{margin-top:6px;height:34px;padding:0 14px;border-radius:10px;background:var(--brand);color:#fff;font-weight:700;font-size:.85rem}
+.fixb.alt{background:var(--card2,transparent);color:var(--txt,inherit);border:1px solid var(--hair,#8884)}

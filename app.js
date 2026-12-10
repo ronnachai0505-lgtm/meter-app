@@ -379,7 +379,10 @@ async function upload(files) {
 /* ---------- การ์ดรูป ---------- */
 const SN = { waiting: "รออ่าน", reading: "กำลังอ่าน", done: "รอตรวจ", saved: "บันทึกแล้ว", error: "อ่านไม่สำเร็จ" };
 function guess(it) { const r = it.result || {}; return it.pick != null ? it.pick : (r.label && mById(r.label) ? r.label : (r.look && mById(r.look) ? r.look : "")); }
-function valOf(it) { const r = it.result || {}; return it.val != null ? it.val : (r.value != null ? r.value : (r.suggest != null ? r.suggest : "")); }
+function rawOf(it) { const r = it.result || {}; return it.val != null ? it.val : (r.value != null ? r.value : (r.suggest != null ? r.suggest : "")); }
+/* ตัวอ่านใส่เลขที่ผิดรูปแบบ (หลักเกิน/จุดทศนิยมผิดที่) → แอปแก้ให้ตามรูปแบบเดิมของมิเตอร์ แล้วให้คนยืนยันกับรูปอีกครั้ง */
+function autoFix(it) { if (it.val != null || it.ack) return null; const raw = rawOf(it), mid = guess(it); if (raw === "" || !mid || !last[mid]) return null; const f = fmtCheck(last[mid].value, String(raw)); return f.fix ? { from: String(raw), to: f.fix, why: f.warns[0] } : null; }
+function valOf(it) { const a = autoFix(it); return a ? a.to : rawOf(it); }
 /* ตรวจรูปแบบเลขเทียบค่าครั้งก่อนของมิเตอร์เดียวกัน: จำนวนหลักหน้าจุด, หลักหน้าสุด, ทศนิยม; ถ้าจำนวนหลักรวมเท่าเดิมให้เสนอย้ายจุดทศนิยมให้ */
 function fmtCheck(prev, str) {
   const pm = /^(\d+)(?:\.(\d+))?$/.exec(String(prev)), sm = /^(\d+)(?:\.(\d*))?$/.exec(String(str).trim());
@@ -419,8 +422,10 @@ function evalItem(it) {
   if (val !== "" && isFinite(v) && mid && last[mid]) { const f = fmtCheck(last[mid].value, String(val));
     f.warns.forEach(w => msg("warn", "warn", w));
     if (f.fix) html += `<button class="fixb" data-v="${esc(f.fix)}">ใช้ค่า ${esc(f.fix)}</button>`; }
+  const af = autoFix(it);
+  if (af) html = `<div class="msg warn">${ic("warn", "s")}<span>AI แก้เลขให้ตามรูปแบบเดิมของมิเตอร์: ${esc(af.from)} → ${esc(af.to)} ตรวจกับรูป</span></div><button class="fixb" data-v="${esc(af.to)}" data-ack="1">ยืนยันค่า ${esc(af.to)}</button> <button class="fixb alt" data-v="${esc(af.from)}" data-ack="1">ใช้ค่าเดิม ${esc(af.from)}</button>` + html;
   if (it.dup) msg("warn", "warn", it.dup);
-  return { html, need: bad || !mid, can: !!mid && !bad };
+  return { html, need: bad || !mid || !!af, can: !!mid && !bad && !af };
 }
 function card(it) {
   const r = it.result || {};
@@ -531,8 +536,8 @@ function wire(it) {
   if (it.status !== "done") return;
   const m = c.querySelector(".m"), v = c.querySelector(".v"), ca = c.querySelector(".ca");
   const sync = () => { const ok = evalItem(it).can; if (!ok) it.sel = false; const st = c.querySelector(".st"); st.className = "st " + (ok ? "ready" : "chk"); st.textContent = ok ? "พร้อมบันทึก" : "รอยืนยัน"; let sl = c.querySelector(".sel"); if (ok && !sl) { sl = document.createElement("input"); sl.type = "checkbox"; sl.className = "sel"; sl.onchange = () => { it.sel = sl.checked; paintBar(); }; st.parentNode.insertBefore(sl, st); } if (!ok && sl) sl.remove(); };
-  const redo = () => { it.pick = m.value; it.val = v.value; it.dup = ""; const x = evalItem(it); ca.innerHTML = x.html; sync(); paintBar(); paintFlt(); };
-  ca.onclick = e => { const b = e.target.closest(".fixb"); if (b) { v.value = b.dataset.v; redo(); } };
+  const redo = () => { it.pick = m.value; if (v.value !== valOf(it)) it.val = v.value; if (!autoFix(it)) v.value = valOf(it); it.dup = ""; const x = evalItem(it); ca.innerHTML = x.html; sync(); paintBar(); paintFlt(); };
+  ca.onclick = e => { const b = e.target.closest(".fixb"); if (b) { v.value = b.dataset.v; if (b.dataset.ack) it.ack = 1; redo(); } };
   const sl0 = c.querySelector(".sel"); if (sl0) sl0.onchange = () => { it.sel = sl0.checked; paintBar(); };
   m.onchange = redo; v.oninput = redo;
 }
