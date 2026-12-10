@@ -103,7 +103,7 @@ let flt = "check";
 const MANUAL_MS = 120000;
 function sentMs(s) { s = String(s || ""); let t = Date.parse(s.replace(" ", "T")); if (isNaN(t)) t = Date.parse(s); return t; }
 function stale(i) { const t = sentMs(i.sent); return (i.status === "waiting" || i.status === "reading") && !isNaN(t) && Date.now() - t > MANUAL_MS; }
-function setItems(list) { const old = {}; items.forEach(i => old[i.id] = i); items = list.map(i => { i.date = nd(i.date); if (!wk.online && stale(i)) { i.status = "done"; i.manual = true; i.result = i.result || {}; } const o = old[i.id]; if (o && i.status === "done") { i.pick = o.pick; i.val = o.val; i.dup = o.dup; i.sel = o.sel; } return i; }); schedule(); }
+function setItems(list) { const old = {}; items.forEach(i => old[i.id] = i); items = list.map(i => { i.date = nd(i.date); if (!wk.online && stale(i)) { i.status = "done"; i.manual = true; i.result = i.result || {}; } const o = old[i.id]; if (o && i.status === "done") { i.pick = o.pick; i.val = o.val; i.dup = o.dup; i.sel = o.sel; i.ack = o.ack; } return i; }); schedule(); }
 let listSig = "";
 async function refresh() { const j = await api("list", { sig: listSig }); wk = j.worker || wk; if (j.same) { if (!wk.online) setItems(items); else schedule(); return; } listSig = j.sig || ""; setItems(j.items); snap(); }
 /* ทุกคนเห็นรูปของทุกคนร่วมกัน: ดึงรายการใหม่เป็นระยะ (5 วิ ถ้ามีรูปกำลังอ่าน, ไม่เช่นนั้น 15 วิ) แล้ววาดใหม่เฉพาะเมื่อมีอะไรเปลี่ยน */
@@ -428,7 +428,7 @@ function evalItem(it) {
   if (r.altLabel) msg("warn", "warn", `ค่านี้ตรงกับมิเตอร์ ${esc(r.altLabel)} มากกว่า ตรวจป้ายในรูป`);
   if (r.fixedFrom != null) msg("warn", "warn", `AI แก้เลขจาก ${esc(String(r.fixedFrom))} ตามประวัติของมิเตอร์ ตรวจกับรูป`);
   const holdCk = it.val == null && !it.ack && r.check;
-  if (r.check) { msg("warn", "warn", esc(r.check)); if (holdCk && r.value != null) html += `<button class="fixb" data-v="${esc(String(r.value))}" data-ack="1">ยืนยันค่า ${esc(String(r.value))}</button>`; }
+  if (r.check && it.val == null) { msg("warn", "warn", esc(r.check)); if (holdCk && r.value != null) html += `<button class="fixb" data-v="${esc(String(r.value))}" data-ack="1">ยืนยันค่า ${esc(String(r.value))}</button>`; }
   const af = it.result && it.result.altLabel ? null : autoFix(it);
   const hold = (holdCk || (rngBad && !it.ack && !af));
   if (rngBad && !it.ack && !af && !(holdCk && r.value != null)) html += `<button class="fixb" data-v="${esc(String(val))}" data-ack="1">ยืนยันค่า ${esc(String(val))}</button>`;
@@ -516,14 +516,25 @@ async function saveAll() {
 let lbEl = null;
 function closeLb(fromPop) { if (!lbEl) return; lbEl.remove(); lbEl = null; document.body.classList.remove("lbo"); if (!fromPop && history.state && history.state.lb) history.back(); }
 const fullImg = {};
-function openLb(src, id) {
+const redoFns = {};
+function edCtx(id) { const c = document.querySelector(`.card[data-id="${id}"]`); return c && c.querySelector(".v") ? { c, v: c.querySelector(".v"), m: c.querySelector(".m"), ca: c.querySelector(".ca") } : null; }
+function openLb(src, id, edit) {
   if (!src || lbEl) return;
   lbEl = document.createElement("div"); lbEl.id = "lb";
-  lbEl.innerHTML = `<button class="lbx" aria-label="ปิด">${ic("x")}</button><img src="${fullImg[id] || src}" alt="">`;
+  lbEl.innerHTML = `<button class="lbx" aria-label="ปิด">${ic("x")}</button><div class="lbi"><img src="${fullImg[id] || src}" alt=""></div>` + (edit ? `<div class="lbe"><div class="lbm"></div><div class="lbr"><select class="in m2"></select><input class="in v2" inputmode="decimal" placeholder="เลขมิเตอร์"><button class="lbd">เสร็จ</button></div></div>` : "");
   if (id && !fullImg[id]) api("img", { id, full: 1 }).then(j => { fullImg[id] = `data:${j.mime};base64,${j.b64}`; const e = lbEl && lbEl.querySelector("img"); if (e) e.src = fullImg[id]; }).catch(() => {});
-  lbEl.onclick = e => { if (!e.target.closest("img")) closeLb(); };
+  lbEl.onclick = e => { if (!e.target.closest("img") && !e.target.closest(".lbe")) closeLb(); };
   document.body.appendChild(lbEl); document.body.classList.add("lbo");
   try { history.pushState({ lb: 1 }, ""); } catch (e) {}
+  if (edit) {   // แก้เลขได้ระหว่างดูรูป: ช่องในแถบล่างผูกกับช่องในการ์ด (เหตุการณ์เดียวกัน ตรวจเงื่อนไขชุดเดียวกัน)
+    const pm = lbEl.querySelector(".m2"), pv = lbEl.querySelector(".v2"), pg = lbEl.querySelector(".lbm");
+    const sync = () => { const x = edCtx(id); if (!x) return; if (pm.innerHTML !== x.m.innerHTML) pm.innerHTML = x.m.innerHTML; pm.value = x.m.value; if (document.activeElement !== pv) pv.value = x.v.value; pg.innerHTML = x.ca.innerHTML; };
+    sync();
+    pv.oninput = () => { const x = edCtx(id); if (!x) return; x.v.value = pv.value; x.v.dispatchEvent(new Event("input")); sync(); };
+    pm.onchange = () => { const x = edCtx(id); if (!x) return; x.m.value = pm.value; x.m.dispatchEvent(new Event("change")); sync(); };
+    pg.onclick = e => { const b = e.target.closest(".fixb"); if (!b) return; const x = edCtx(id); if (!x) return; const i = [...pg.querySelectorAll(".fixb")].indexOf(b), t = x.ca.querySelectorAll(".fixb")[i]; if (t) t.click(); sync(); };
+    lbEl.querySelector(".lbd").onclick = () => closeLb();
+  }
 }
 window.addEventListener("popstate", () => closeLb(true));
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeLb(); });
@@ -539,7 +550,7 @@ function wire(it) {
   const c = document.querySelector(`.card[data-id="${it.id}"]`); if (!c) return;
   const im = c.querySelector("img.th");
   if (!img[it.id]) lazyImg(it.id, im);
-  im.onclick = () => openLb(im.src, it.id);
+  im.onclick = () => openLb(im.src, it.id, it.status === "done");
   const doRm = async () => { if (!confirm("ลบรูปนี้?")) return; try { await api("remove", { id: it.id }); await refresh(); paintItems(); } catch (e) { toast(e.message, 1); } };
   const rm = c.querySelector(".rm"); if (rm) rm.onclick = doRm;
   if (it.status !== "done") return;
@@ -548,6 +559,7 @@ function wire(it) {
   const redo = () => { it.pick = m.value; if (v.value !== valOf(it)) it.val = v.value; if (!autoFix(it)) v.value = valOf(it); it.dup = ""; const x = evalItem(it); ca.innerHTML = x.html; sync(); paintBar(); paintFlt(); };
   ca.onclick = e => { const b = e.target.closest(".fixb"); if (b) { v.value = b.dataset.v; if (b.dataset.ack) it.ack = 1; redo(); } };
   const sl0 = c.querySelector(".sel"); if (sl0) sl0.onchange = () => { it.sel = sl0.checked; paintBar(); };
+  redoFns[it.id] = redo;
   m.onchange = redo; v.oninput = () => { it.ack = 0; redo(); };
 }
 
