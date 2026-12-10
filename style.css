@@ -187,3 +187,4 @@ label.f{font-size:.78rem;text-transform:none;letter-spacing:.01em;margin:14px 2p
 .by{font-weight:700;color:var(--brandDeep)}.by.me{color:var(--ok)}
 #own{margin:12px 0 0}
 .sby{color:var(--mute);font-size:.74rem}
+.fixb{margin-top:6px;height:34px;padding:0 14px;border-radius:10px;background:var(--brand);color:#fff;font-weight:700;font-size:.85rem}

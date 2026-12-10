@@ -380,6 +380,26 @@ async function upload(files) {
 const SN = { waiting: "รออ่าน", reading: "กำลังอ่าน", done: "รอตรวจ", saved: "บันทึกแล้ว", error: "อ่านไม่สำเร็จ" };
 function guess(it) { const r = it.result || {}; return it.pick != null ? it.pick : (r.label && mById(r.label) ? r.label : (r.look && mById(r.look) ? r.look : "")); }
 function valOf(it) { const r = it.result || {}; return it.val != null ? it.val : (r.value != null ? r.value : (r.suggest != null ? r.suggest : "")); }
+/* ตรวจรูปแบบเลขเทียบค่าครั้งก่อนของมิเตอร์เดียวกัน: จำนวนหลักหน้าจุด, หลักหน้าสุด, ทศนิยม; ถ้าจำนวนหลักรวมเท่าเดิมให้เสนอย้ายจุดทศนิยมให้ */
+function fmtCheck(prev, str) {
+  const pm = /^(\d+)(?:\.(\d+))?$/.exec(String(prev)), sm = /^(\d+)(?:\.(\d*))?$/.exec(String(str).trim());
+  if (!pm || !sm) return { warns: [], fix: null };
+  const ints = pm[1].length, dec = (pm[2] || "").length, pre = pm[1].slice(0, Math.max(1, ints - 5));
+  const ip = sm[1].replace(/^0+(?=\d)/, ""), fp = sm[2] || "", warns = [];
+  if (ints >= 4 && ip.length !== ints) warns.push(`ปกติ ${ints} หลักหน้าจุดทศนิยม แต่ได้ ${ip.length} หลัก`);
+  else if (ints >= 4 && !ip.startsWith(pre)) warns.push(`หลักหน้าไม่เหมือนครั้งก่อน (ครั้งก่อนขึ้นต้น ${pre})`);
+  if (fp.length > dec + 1 || (ints >= 4 && fp.length <= dec - 2)) warns.push(`ปกติ ทศนิยม ${dec} ตำแหน่ง แต่ได้ ${fp.length}`);
+  let fix = null;
+  if (warns.length) {
+    const D = (ip + fp).replace(/^0+(?=\d)/, "");
+    for (const d of [dec]) {
+      if (D.length !== ints + d) continue;
+      const c = D.slice(0, ints) + (d ? "." + D.slice(ints) : "");
+      if (Number(c) >= Number(prev) && c.startsWith(pre) && c !== String(str).trim()) { fix = c; break; }
+    }
+  }
+  return { warns, fix };
+}
 function evalItem(it) {
   const r = it.result || {}, mid = guess(it), val = valOf(it), v = Number(val), lookGuess = !r.label && r.look && mById(r.look);
   let html = "", bad = false;
@@ -394,6 +414,9 @@ function evalItem(it) {
     if (v < p.value) { msg("bad", "warn", `น้อยกว่าครั้งก่อน (${p.value} ณ ${p.date})`); }
     else if (v === p.value) msg("warn", "warn", `เท่ากับครั้งก่อน (${p.date}) มิเตอร์หยุดหรืออ่านซ้ำ?`);
     else msg("ok", "check", `ครั้งก่อน ${p.value} (${p.date}) เพิ่ม ${+(v - p.value).toFixed(3)}`); }
+  if (val !== "" && isFinite(v) && mid && last[mid]) { const f = fmtCheck(last[mid].value, String(val));
+    f.warns.forEach(w => msg("warn", "warn", w));
+    if (f.fix) html += `<button class="fixb" data-v="${esc(f.fix)}">ใช้ค่า ${esc(f.fix)}</button>`; }
   if (it.dup) msg("warn", "warn", it.dup);
   return { html, need: bad || !mid, can: !!mid && !bad };
 }
@@ -507,6 +530,7 @@ function wire(it) {
   const m = c.querySelector(".m"), v = c.querySelector(".v"), ca = c.querySelector(".ca");
   const sync = () => { const ok = evalItem(it).can; if (!ok) it.sel = false; const st = c.querySelector(".st"); st.className = "st " + (ok ? "ready" : "chk"); st.textContent = ok ? "พร้อมบันทึก" : "รอยืนยัน"; let sl = c.querySelector(".sel"); if (ok && !sl) { sl = document.createElement("input"); sl.type = "checkbox"; sl.className = "sel"; sl.onchange = () => { it.sel = sl.checked; paintBar(); }; st.parentNode.insertBefore(sl, st); } if (!ok && sl) sl.remove(); };
   const redo = () => { it.pick = m.value; it.val = v.value; it.dup = ""; const x = evalItem(it); ca.innerHTML = x.html; sync(); paintBar(); paintFlt(); };
+  ca.onclick = e => { const b = e.target.closest(".fixb"); if (b) { v.value = b.dataset.v; redo(); } };
   const sl0 = c.querySelector(".sel"); if (sl0) sl0.onchange = () => { it.sel = sl0.checked; paintBar(); };
   m.onchange = redo; v.oninput = redo;
 }
