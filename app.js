@@ -60,7 +60,7 @@ async function start() {
 }
 const nd = d => /^\d{4}-\d\d-\d\d$/.test(d) ? d : (isNaN(new Date(d)) ? today() : new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" }));
 let flt = "check";
-async function refresh() { const old = {}; items.forEach(i => old[i.id] = i); items = (await api("list")).items.map(i => { i.date = nd(i.date); const o = old[i.id]; if (o && i.status === "done") { i.pick = o.pick; i.val = o.val; i.tick = o.tick; i.dup = o.dup; } return i; }); schedule(); }
+async function refresh() { const old = {}; items.forEach(i => old[i.id] = i); items = (await api("list")).items.map(i => { i.date = nd(i.date); const o = old[i.id]; if (o && i.status === "done") { i.pick = o.pick; i.val = o.val; i.tick = o.tick; i.dup = o.dup; i.sel = o.sel; } return i; }); schedule(); }
 function schedule() { clearTimeout(pollT); if (!me) return; if (items.some(i => i.status === "waiting" || i.status === "reading")) pollT = setTimeout(async () => { try { await refresh(); if (tab === "send") paintItems(); } catch (e) {} }, 5000); }
 
 /* ---------- เฟรมหลัก ---------- */
@@ -127,9 +127,9 @@ function evalItem(it) {
 }
 function card(it) {
   const r = it.result || {};
-  const dx = it.status === "done" ? evalItem(it) : null, rdy = dx && !dx.need;
+  const dx = it.status === "done" ? evalItem(it) : null, rdy = dx && dx.can;
   const th = `<img class="th" data-img="${it.id}" src="${img[it.id] || ""}" alt="">`;
-  const meta = `<span class="st ${rdy ? "ready" : it.status === "done" ? "chk" : it.status}">${rdy ? "พร้อมบันทึก" : it.status === "done" ? "ต้องตรวจ" : (SN[it.status] || it.status)}</span><span class="fn">${esc(it.file)}${me.role === "admin" ? " · " + esc(it.user) : ""}</span>`;
+  const meta = `${rdy ? `<input type="checkbox" class="sel" ${it.sel ? "checked" : ""}>` : ""}<span class="st ${rdy ? "ready" : it.status === "done" ? "chk" : it.status}">${rdy ? "พร้อมบันทึก" : it.status === "done" ? "รอยืนยัน" : (SN[it.status] || it.status)}</span><span class="fn">${esc(it.file)}${me.role === "admin" ? " · " + esc(it.user) : ""}</span>`;
   const rmb = `<button class="x rm" title="ลบรูป">${ic("trash", "s")}</button>`;
   if (it.status === "saved") {
     const sv = it.saved || { meter: r.label || "", value: it.val }, m = mById(sv.meter);
@@ -145,9 +145,9 @@ function card(it) {
   }
   return `<div class="card r" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}${rmb}</div>${it.status === "error" ? `<div class="msg bad">${esc(r.error || "")}</div>` : ""}</div></div>`;
 }
-const isReady = i => i.status === "done" && !evalItem(i).need;
+const isReady = i => i.status === "done" && evalItem(i).can;
 const FL = { check: i => (i.status === "done" && !isReady(i)) || i.status === "error", ready: isReady, saved: i => i.status === "saved", all: () => true };
-const FT = [["check", "ต้องตรวจ"], ["ready", "พร้อมบันทึก"], ["saved", "บันทึกแล้ว"], ["all", "ทั้งหมด"]];
+const FT = [["check", "รอยืนยัน"], ["ready", "พร้อมบันทึก"], ["saved", "บันทึกแล้ว"], ["all", "ทั้งหมด"]];
 function paintFlt() {
   $("#flt").innerHTML = FT.map(([k, t]) => `<button class="${flt === k ? "on" : ""}" data-k="${k}">${t} ${items.filter(FL[k]).length}</button>`).join("");
   document.querySelectorAll("#flt button").forEach(b => b.onclick = () => { flt = b.dataset.k; paintItems(); });
@@ -168,16 +168,35 @@ function paintHero() {
   H.innerHTML = `<div class="hero"><div><div class="eyebrow">วันนี้ ${t}</div><h2>${s}/${n} บันทึกแล้ว</h2><div class="chips"><span class="chip">รออ่าน ${w}</span><span class="chip">รอตรวจ ${rd}</span></div></div>
   <svg class="ring" viewBox="0 0 92 92"><circle class="rb" cx="46" cy="46" r="38"/><circle class="rf" cx="46" cy="46" r="38" stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - pct)}"/><text x="46" y="52" text-anchor="middle">${Math.round(pct * 100)}%</text></svg></div>`;
 }
-function bulk() { const dn = items.filter(i => i.status === "done"), busy = items.some(i => i.status === "waiting" || i.status === "reading"); const ev = dn.map(i => ({ i, x: evalItem(i) })); return { dn, busy, ev, bad: ev.filter(e => !e.x.can).length }; }
+function bulk() { const rd = items.filter(isReady); rd.forEach(i => { if (!i.sel) i.sel = false; }); return { rd, sel: rd.filter(i => i.sel), wait: items.filter(i => i.status === "done" && !isReady(i)).length, busy: items.filter(i => i.status === "waiting" || i.status === "reading").length }; }
 function paintBar() {
   const B = $("#barbox"); if (!B) return;
   if (tab !== "send") { B.innerHTML = ""; return; }
   const b = bulk();
-  if (!b.dn.length && !b.busy) { B.innerHTML = ""; return; }
-  const ready = b.dn.length && !b.busy && !b.bad && !saving;
-  let hint = saving ? "กำลังบันทึก…" : b.busy ? "รอตัวอ่านรูปให้เสร็จทุกรูปก่อน" : b.bad ? `ยังตรวจไม่ครบ ${b.bad} รูป (เลือกมิเตอร์ / กรอกเลข / ติ๊กตรวจแล้ว)` : "ครบแล้ว กดครั้งเดียวบันทึกทุกรูป ไม่บันทึกซ้ำ";
-  B.innerHTML = `<div class="bar"><div><button class="btn ${ready ? "ok" : ""}" id="all" ${ready ? "" : "disabled"}>${ic("check")}บันทึกลงชีททั้งหมด (${b.dn.length})</button><div class="hint">${hint}</div></div></div>`;
+  if (!b.rd.length && !b.wait && !b.busy) { B.innerHTML = ""; return; }
+  const can = b.sel.length && !saving, allSel = b.rd.length && b.sel.length === b.rd.length;
+  const hint = saving ? "กำลังบันทึก…" : !b.rd.length ? `ยังไม่มีรูปพร้อมบันทึก (รอยืนยัน ${b.wait}${b.busy ? " · รออ่าน " + b.busy : ""})` : !b.sel.length ? `ติ๊กเลือกรูปที่พร้อม แล้วกดบันทึก (พร้อม ${b.rd.length} · รอยืนยัน ${b.wait}${b.busy ? " · รออ่าน " + b.busy : ""})` : `เลือก ${b.sel.length} จากพร้อม ${b.rd.length} · รอยืนยัน ${b.wait}${b.busy ? " · รออ่าน " + b.busy : ""}`;
+  B.innerHTML = `<div class="bar"><div><div class="brow"><button class="btn sec" id="selall" ${b.rd.length ? "" : "disabled"}>${allSel ? "ไม่เลือกเลย" : "เลือกที่พร้อมทั้งหมด (" + b.rd.length + ")"}</button><button class="btn ${can ? "ok" : ""}" id="all" ${can ? "" : "disabled"}>${ic("check")}บันทึก (${b.sel.length})</button></div><div class="hint">${hint}</div></div></div>`;
   $("#all").onclick = saveAll;
+  $("#selall").onclick = () => { const v = !allSel; b.rd.forEach(i => i.sel = v); document.querySelectorAll(".card .sel").forEach(c => { const it = items.find(x => x.id === c.closest(".card").dataset.id); c.checked = !!(it && it.sel); }); paintBar(); };
+}
+async function saveAll() {
+  if (saving) return; const b = bulk(); if (!b.sel.length) return;
+  saving = true; paintBar();
+  try {
+    const j = await api("confirmAll", { items: b.sel.map(i => ({ id: i.id, meter: guess(i), value: Number(valOf(i)), date: i.date, how: (i.result || {}).how || "manual" })) });
+    let ok = 0, already = 0, dup = 0, err = 0;
+    j.results.forEach(r => {
+      const it = items.find(x => x.id === r.id); if (!it) return; it.sel = false;
+      if (r.status === "saved") { ok++; it.status = "saved"; it.saved = r.saved; const mm = r.saved.meter; if (!last[mm] || last[mm].date <= r.saved.date) last[mm] = { date: r.saved.date, value: r.saved.value }; }
+      else if (r.status === "already") { already++; it.status = "saved"; it.saved = r.saved; }
+      else if (r.status === "dup") { dup++; it.dup = `มีค่าของมิเตอร์นี้วันที่นี้อยู่ในชีทแล้ว (${r.value}) จึงไม่บันทึกซ้ำ ลบรูปนี้หรือเปลี่ยนวันที่`; it.tick = false; }
+      else { err++; it.dup = "บันทึกไม่ได้: " + (r.msg || ""); }
+    });
+    const parts = []; if (ok) parts.push(`บันทึกแล้ว ${ok} รายการ`); if (already) parts.push(`เคยบันทึกแล้ว ${already} (ไม่บันทึกซ้ำ)`); if (dup) parts.push(`ซ้ำกับในชีท ${dup}`); if (err) parts.push(`ผิดพลาด ${err}`);
+    toast((ok || already ? "✓ " : "") + parts.join(" · "), dup || err ? 1 : 0);
+  } catch (e) { toast(e.message, 1); }
+  saving = false; paintItems();
 }
 function wire(it) {
   const c = document.querySelector(`.card[data-id="${it.id}"]`); if (!c) return;
@@ -188,27 +207,11 @@ function wire(it) {
   const rm = c.querySelector(".rm"); if (rm) rm.onclick = doRm;
   if (it.status !== "done") return;
   const m = c.querySelector(".m"), v = c.querySelector(".v"), ca = c.querySelector(".ca");
-  const redo = () => { it.pick = m.value; it.val = v.value; it.dup = ""; const x = evalItem(it); ca.innerHTML = x.html; const tk = ca.querySelector(".tk"); if (tk) tk.onchange = () => { it.tick = tk.checked; paintBar(); paintFlt(); }; paintBar(); paintFlt(); };
+  const sync = () => { const ok = evalItem(it).can; if (!ok) it.sel = false; const st = c.querySelector(".st"); st.className = "st " + (ok ? "ready" : "chk"); st.textContent = ok ? "พร้อมบันทึก" : "รอยืนยัน"; let sl = c.querySelector(".sel"); if (ok && !sl) { sl = document.createElement("input"); sl.type = "checkbox"; sl.className = "sel"; sl.onchange = () => { it.sel = sl.checked; paintBar(); }; st.parentNode.insertBefore(sl, st); } if (!ok && sl) sl.remove(); };
+  const redo = () => { it.pick = m.value; it.val = v.value; it.dup = ""; const x = evalItem(it); ca.innerHTML = x.html; const tk = ca.querySelector(".tk"); if (tk) tk.onchange = () => { it.tick = tk.checked; sync(); paintBar(); paintFlt(); }; sync(); paintBar(); paintFlt(); };
+  const sl0 = c.querySelector(".sel"); if (sl0) sl0.onchange = () => { it.sel = sl0.checked; paintBar(); };
   m.onchange = () => { it.tick = false; redo(); }; v.oninput = () => { it.tick = false; redo(); };
-  const tk = ca.querySelector(".tk"); if (tk) tk.onchange = () => { it.tick = tk.checked; paintBar(); paintFlt(); };
-}
-async function saveAll() {
-  if (saving) return; const b = bulk(); if (!b.dn.length || b.busy || b.bad) return;
-  saving = true; paintBar();
-  try {
-    const j = await api("confirmAll", { items: b.dn.map(i => ({ id: i.id, meter: guess(i), value: Number(valOf(i)), date: i.date, how: (i.result || {}).how || "manual" })) });
-    let ok = 0, already = 0, dup = 0, err = 0;
-    j.results.forEach(r => {
-      const it = items.find(x => x.id === r.id); if (!it) return;
-      if (r.status === "saved") { ok++; it.status = "saved"; it.saved = r.saved; const mm = r.saved.meter; if (!last[mm] || last[mm].date <= r.saved.date) last[mm] = { date: r.saved.date, value: r.saved.value }; }
-      else if (r.status === "already") { already++; it.status = "saved"; it.saved = r.saved; }
-      else if (r.status === "dup") { dup++; it.dup = `มีค่าของมิเตอร์นี้วันที่นี้อยู่ในชีทแล้ว (${r.value}) จึงไม่บันทึกซ้ำ ลบรูปนี้หรือเปลี่ยนวันที่`; it.tick = false; }
-      else { err++; it.dup = "บันทึกไม่ได้: " + (r.msg || ""); }
-    });
-    const parts = []; if (ok) parts.push(`บันทึกแล้ว ${ok} รายการ`); if (already) parts.push(`เคยบันทึกแล้ว ${already} (ไม่บันทึกซ้ำ)`); if (dup) parts.push(`ซ้ำกับในชีท ${dup}`); if (err) parts.push(`ผิดพลาด ${err}`);
-    toast((ok || already ? "✓ " : "") + parts.join(" · "), dup || err ? 1 : 0);
-  } catch (e) { toast(e.message, 1); }
-  saving = false; paintItems();
+  const tk = ca.querySelector(".tk"); if (tk) tk.onchange = () => { it.tick = tk.checked; sync(); paintBar(); paintFlt(); };
 }
 
 /* ---------- ผู้ดูแล ---------- */
