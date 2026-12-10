@@ -17,21 +17,25 @@ const IC = {
   copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
   moon: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   mon: '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
   dl: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
   cd: '<path d="m6 9 6 6 6-6"/>',
   gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>'
 };
 const ic = (n, c) => `<svg class="ic ${c || ""}" viewBox="0 0 24 24">${IC[n]}</svg>`;
-const THEMES = ["auto", "light", "dark"], TN = { auto: "อัตโนมัติ", light: "สว่าง", dark: "มืด" }, TI = { auto: "mon", light: "sun", dark: "moon" };
+const THEMES = ["auto", "light", "dark"], TN = { auto: "อัตโนมัติ (ตามเวลา)", light: "สว่าง", dark: "มืด" }, TI = { auto: "clock", light: "sun", dark: "moon" };
 let theme = ls.get("mtheme") || "auto";
+const isNight = () => { const h = new Date().getHours(); return h >= 18 || h < 6; };
+const isDark = () => theme === "dark" || (theme === "auto" && isNight());
 function applyTheme() {
-  const r = document.documentElement; if (theme === "auto") r.removeAttribute("data-theme"); else r.setAttribute("data-theme", theme);
-  const dk = theme === "dark" || (theme === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
-  let m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dk ? "#12151B" : "#4F8FE0";
+  document.documentElement.setAttribute("data-theme", isDark() ? "dark" : "light");
+  let m = document.querySelector('meta[name=theme-color]'); if (m) m.content = isDark() ? "#12151B" : "#4F8FE0";
 }
-if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
-const langBtn = () => `<button class="tbtn lbtn" id="lng" title="Language">${I18N.label()}</button>`;
+setInterval(() => { if (theme === "auto") applyTheme(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && theme === "auto") applyTheme(); });
+const langBtn = () => `<button class="tbtn lbtn" id="lng" title="Language" aria-label="Language">${I18N.label()}</button>`;
 const themeBtn = () => `<button class="tbtn" id="thm" title="ธีม: ${TN[theme]}">${ic(TI[theme])}</button>`;
 function wireTheme() { const lg = $("#lng"); if (lg) lg.onclick = () => { I18N.cycle(); lg.textContent = I18N.label(); }; const b = $("#thm"); if (b) b.onclick = () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % 3]; ls.set("mtheme", theme === "auto" ? "" : theme); applyTheme(); toast("ธีม: " + TN[theme]); const n = $("#thm"); if (n) { n.outerHTML = themeBtn(); wireTheme(); } }; }
 applyTheme();
@@ -54,7 +58,7 @@ function logout() { tok = ""; ls.del("mtok"); ls.del("msnap"); me = null; clearT
 function loginView(mode) {
   $("#app").innerHTML = `<div class="login"><div class="lt">${langBtn()}${themeBtn()}</div><div class="logo">${ic("gauge")}</div>
   <h1>แอป<b>จดมิเตอร์</b></h1><svg class="wave" viewBox="0 0 150 12"><path d="M2 6 Q 14 -2 26 6 T 50 6 T 74 6 T 98 6 T 122 6 T 148 6"/></svg>
-  <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"} · เวอร์ชัน 14</div>
+  <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"} · เวอร์ชัน 15</div>
   <div class="lcard">
   <label class="f">รหัสพนักงาน</label><input class="in" id="u" autocapitalize="characters" autocomplete="username" placeholder="เช่น CH-1232">
   ${mode === "up" ? '<label class="f">ชื่อที่แสดง</label><input class="in" id="n" placeholder="ชื่อ-สกุล (แสดงในรายการ)">' : ""}
@@ -87,7 +91,7 @@ let flt = "check";
 const MANUAL_MS = 120000;
 function sentMs(s) { s = String(s || ""); let t = Date.parse(s.replace(" ", "T")); if (isNaN(t)) t = Date.parse(s); return t; }
 function stale(i) { const t = sentMs(i.sent); return (i.status === "waiting" || i.status === "reading") && !isNaN(t) && Date.now() - t > MANUAL_MS; }
-function setItems(list) { const old = {}; items.forEach(i => old[i.id] = i); items = list.map(i => { i.date = nd(i.date); if (!wk.online && stale(i)) { i.status = "done"; i.manual = true; i.result = i.result || {}; } const o = old[i.id]; if (o && i.status === "done") { i.pick = o.pick; i.val = o.val; i.tick = o.tick; i.dup = o.dup; i.sel = o.sel; } return i; }); schedule(); }
+function setItems(list) { const old = {}; items.forEach(i => old[i.id] = i); items = list.map(i => { i.date = nd(i.date); if (!wk.online && stale(i)) { i.status = "done"; i.manual = true; i.result = i.result || {}; } const o = old[i.id]; if (o && i.status === "done") { i.pick = o.pick; i.val = o.val; i.dup = o.dup; i.sel = o.sel; } return i; }); schedule(); }
 async function refresh() { const j = await api("list"); wk = j.worker || wk; setItems(j.items); snap(); }
 function schedule() { clearTimeout(pollT); if (!me) return; if (items.some(i => i.status === "waiting" || i.status === "reading")) pollT = setTimeout(async () => { try { await refresh(); if (tab === "send") paintItems(); } catch (e) {} }, 5000); }
 
@@ -107,7 +111,7 @@ function render() {
 function homeView() {
   $("#barbox").innerHTML = "";
   const w = items.filter(i => i.status === "waiting" || i.status === "reading").length, ck = items.filter(i => i.status === "done").length;
-  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์ · เวอร์ชัน 14</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
+  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์ · เวอร์ชัน 15</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
   <button class="card modcard" data-go="send"><span class="qi">${ic("camera")}</span><div><b>ส่งรูปมิเตอร์</b><small>ถ่าย/เลือกรูป ตัวอ่านกรอกเลขให้ แล้วตรวจและบันทึกลงชีท</small></div>${ic("cr")}</button>
   <button class="card modcard" data-go="sum"><span class="qi">${ic("sheet")}</span><div><b>สรุปเลขมิเตอร์</b><small>ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom</small></div>${ic("cr")}</button>
   ${me.role === "admin" ? `<button class="card modcard" data-go="adm"><span class="qi">${ic("users")}</span><div><b>จัดการผู้ใช้</b><small>อนุมัติรหัสพนักงานที่สมัครใหม่</small></div>${ic("cr")}</button>` : ""}`;
@@ -352,21 +356,20 @@ function guess(it) { const r = it.result || {}; return it.pick != null ? it.pick
 function valOf(it) { const r = it.result || {}; return it.val != null ? it.val : (r.value != null ? r.value : (r.suggest != null ? r.suggest : "")); }
 function evalItem(it) {
   const r = it.result || {}, mid = guess(it), val = valOf(it), v = Number(val), lookGuess = !r.label && r.look && mById(r.look);
-  let html = "", needTick = r.value == null || r.how === "disagree" || !!lookGuess, bad = false;
+  let html = "", bad = false;
   const msg = (k, ico, t) => html += `<div class="msg ${k}">${ic(ico, "s")}<span>${t}</span></div>`;
   if (lookGuess && mid === r.look) msg("warn", "warn", "เดามิเตอร์จากหน้าตา ตรวจกับรูป");
-  if (r.how === "cloud") { msg("warn", "warn", "อ่านโดย AI บนคลาวด์ ตรวจเลข/ทศนิยมกับรูป"); needTick = true; }
+  if (r.how === "cloud") msg("warn", "warn", "อ่านโดย AI บนคลาวด์ ตรวจเลข/ทศนิยมกับรูป");
   if (r.how === "disagree") msg("warn", "warn", "การอ่านสองวิธีไม่ตรงกัน ดูรูปแล้วเลือกค่าที่ถูก");
   else if (r.value == null && r.suggest != null) msg("warn", "warn", "ข้อเสนอจากตัวอ่าน ตรวจเลข/ทศนิยมกับรูป");
   else if (r.value == null) msg("bad", "warn", "อ่านเลขไม่ได้ กรอกเอง");
   if (val === "" || !isFinite(v) || v < 0) bad = true;
   else if (mid && last[mid]) { const p = last[mid];
-    if (v < p.value) { msg("bad", "warn", `น้อยกว่าครั้งก่อน (${p.value} ณ ${p.date})`); needTick = true; }
+    if (v < p.value) { msg("bad", "warn", `น้อยกว่าครั้งก่อน (${p.value} ณ ${p.date})`); }
     else if (v === p.value) msg("warn", "warn", `เท่ากับครั้งก่อน (${p.date}) มิเตอร์หยุดหรืออ่านซ้ำ?`);
     else msg("ok", "check", `ครั้งก่อน ${p.value} (${p.date}) เพิ่ม ${+(v - p.value).toFixed(3)}`); }
   if (it.dup) msg("warn", "warn", it.dup);
-  if (needTick) html += `<label class="chk"><input type="checkbox" class="tk" ${it.tick ? "checked" : ""}>ตรวจกับรูปแล้ว ถูกต้อง</label>`;
-  return { html, need: needTick || bad || !mid, can: !!mid && !bad && (!needTick || !!it.tick) };
+  return { html, need: bad || !mid, can: !!mid && !bad };
 }
 function card(it) {
   const r = it.result || {};
@@ -433,7 +436,7 @@ async function saveAll() {
       const it = items.find(x => x.id === r.id); if (!it) return; it.sel = false;
       if (r.status === "saved") { ok++; it.status = "saved"; it.saved = r.saved; const mm = r.saved.meter; if (!last[mm] || last[mm].date <= r.saved.date) last[mm] = { date: r.saved.date, value: r.saved.value }; }
       else if (r.status === "already") { already++; it.status = "saved"; it.saved = r.saved; }
-      else if (r.status === "dup") { dup++; it.dup = `มีค่าของมิเตอร์นี้วันที่นี้อยู่ในชีทแล้ว (${r.value}) จึงไม่บันทึกซ้ำ ลบรูปนี้หรือเปลี่ยนวันที่`; it.tick = false; }
+      else if (r.status === "dup") { dup++; it.dup = `มีค่าของมิเตอร์นี้วันที่นี้อยู่ในชีทแล้ว (${r.value}) จึงไม่บันทึกซ้ำ ลบรูปนี้หรือเปลี่ยนวันที่`; }
       else { err++; it.dup = "บันทึกไม่ได้: " + (r.msg || ""); }
     });
     const parts = []; if (ok) parts.push(`บันทึกแล้ว ${ok} รายการ`); if (already) parts.push(`เคยบันทึกแล้ว ${already} (ไม่บันทึกซ้ำ)`); if (dup) parts.push(`ซ้ำกับในชีท ${dup}`); if (err) parts.push(`ผิดพลาด ${err}`);
@@ -441,6 +444,19 @@ async function saveAll() {
   } catch (e) { toast(e.message, 1); }
   saving = false; paintItems();
 }
+/* ดูรูปเต็มจอ: ปิดได้ด้วยปุ่ม X, แตะพื้นหลัง, ปุ่มย้อนกลับของมือถือ หรือ Esc */
+let lbEl = null;
+function closeLb(fromPop) { if (!lbEl) return; lbEl.remove(); lbEl = null; document.body.classList.remove("lbo"); if (!fromPop && history.state && history.state.lb) history.back(); }
+function openLb(src) {
+  if (!src || lbEl) return;
+  lbEl = document.createElement("div"); lbEl.id = "lb";
+  lbEl.innerHTML = `<button class="lbx" aria-label="ปิด">${ic("x")}</button><img src="${src}" alt="">`;
+  lbEl.onclick = e => { if (!e.target.closest("img")) closeLb(); };
+  document.body.appendChild(lbEl); document.body.classList.add("lbo");
+  try { history.pushState({ lb: 1 }, ""); } catch (e) {}
+}
+window.addEventListener("popstate", () => closeLb(true));
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeLb(); });
 const imgQ = []; let imgBusy = 0;
 function pumpImg() { while (imgBusy < 3 && imgQ.length) { const id = imgQ.shift(); if (img[id]) continue; imgBusy++; api("img", { id }).then(j => { img[id] = `data:${j.mime};base64,${j.b64}`; document.querySelectorAll(`img[data-img="${id}"]`).forEach(e => e.src = img[id]); }).catch(() => {}).then(() => { imgBusy--; pumpImg(); }); } }
 const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); const id = e.target.dataset.img; if (!img[id] && imgQ.indexOf(id) < 0) imgQ.push(id); pumpImg(); } }), { rootMargin: "300px" }) : null;
@@ -449,16 +465,15 @@ function wire(it) {
   const c = document.querySelector(`.card[data-id="${it.id}"]`); if (!c) return;
   const im = c.querySelector("img.th");
   if (!img[it.id]) lazyImg(it.id, im);
-  im.onclick = () => { const w = window.open(""); if (w) w.document.write(`<body style="margin:0;background:#000"><img src="${im.src}" style="max-width:100%">`); };
+  im.onclick = () => openLb(im.src);
   const doRm = async () => { if (!confirm("ลบรูปนี้?")) return; try { await api("remove", { id: it.id }); await refresh(); paintItems(); } catch (e) { toast(e.message, 1); } };
   const rm = c.querySelector(".rm"); if (rm) rm.onclick = doRm;
   if (it.status !== "done") return;
   const m = c.querySelector(".m"), v = c.querySelector(".v"), ca = c.querySelector(".ca");
   const sync = () => { const ok = evalItem(it).can; if (!ok) it.sel = false; const st = c.querySelector(".st"); st.className = "st " + (ok ? "ready" : "chk"); st.textContent = ok ? "พร้อมบันทึก" : "รอยืนยัน"; let sl = c.querySelector(".sel"); if (ok && !sl) { sl = document.createElement("input"); sl.type = "checkbox"; sl.className = "sel"; sl.onchange = () => { it.sel = sl.checked; paintBar(); }; st.parentNode.insertBefore(sl, st); } if (!ok && sl) sl.remove(); };
-  const redo = () => { it.pick = m.value; it.val = v.value; it.dup = ""; const x = evalItem(it); ca.innerHTML = x.html; const tk = ca.querySelector(".tk"); if (tk) tk.onchange = () => { it.tick = tk.checked; sync(); paintBar(); paintFlt(); }; sync(); paintBar(); paintFlt(); };
+  const redo = () => { it.pick = m.value; it.val = v.value; it.dup = ""; const x = evalItem(it); ca.innerHTML = x.html; sync(); paintBar(); paintFlt(); };
   const sl0 = c.querySelector(".sel"); if (sl0) sl0.onchange = () => { it.sel = sl0.checked; paintBar(); };
-  m.onchange = () => { it.tick = false; redo(); }; v.oninput = () => { it.tick = false; redo(); };
-  const tk = ca.querySelector(".tk"); if (tk) tk.onchange = () => { it.tick = tk.checked; sync(); paintBar(); paintFlt(); };
+  m.onchange = redo; v.oninput = redo;
 }
 
 /* ---------- ผู้ดูแล ---------- */
