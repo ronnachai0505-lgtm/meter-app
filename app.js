@@ -423,7 +423,7 @@ function evalItem(it) {
       if (v - p.value > per * gap) { rngBad = true; msg("warn", "warn", `เพิ่มขึ้น ${+(v - p.value).toFixed(2)} เกินปกติ (ปกติราว ${p.d} ต่อวัน) ตรวจกับรูป`); } } }
   if (val !== "" && isFinite(v) && mid && last[mid]) { const f = fmtCheck(last[mid].value, String(val));
     f.warns.forEach(w => msg("warn", "warn", w));
-    if (f.fix) html += `<button class="fixb" data-v="${esc(f.fix)}">ใช้ค่า ${esc(f.fix)}</button>`; }
+    if (f.fix && !r.altLabel) html += `<button class="fixb" data-v="${esc(f.fix)}">ใช้ค่า ${esc(f.fix)}</button>`; }
   if (r.quota) msg("warn", "warn", "โควตา AI คลาวด์เต็ม จะอ่านใหม่เองหลังรีเซ็ต หรือกรอกเลขเองได้");
   if (r.altLabel) msg("warn", "warn", `ค่านี้ตรงกับมิเตอร์ ${esc(r.altLabel)} มากกว่า ตรวจป้ายในรูป`);
   if (r.fixedFrom != null) msg("warn", "warn", `AI แก้เลขจาก ${esc(String(r.fixedFrom))} ตามประวัติของมิเตอร์ ตรวจกับรูป`);
