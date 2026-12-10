@@ -423,9 +423,9 @@ function evalItem(it) {
     f.warns.forEach(w => msg("warn", "warn", w));
     if (f.fix) html += `<button class="fixb" data-v="${esc(f.fix)}">ใช้ค่า ${esc(f.fix)}</button>`; }
   const af = autoFix(it);
-  if (af) html = `<div class="msg warn">${ic("warn", "s")}<span>AI แก้เลขให้ตามรูปแบบเดิมของมิเตอร์: ${esc(af.from)} → ${esc(af.to)} ตรวจกับรูป</span></div><button class="fixb" data-v="${esc(af.to)}" data-ack="1">ยืนยันค่า ${esc(af.to)}</button> <button class="fixb alt" data-v="${esc(af.from)}" data-ack="1">ใช้ค่าเดิม ${esc(af.from)}</button>` + html;
+  if (af) html = `<div class="msg warn">${ic("warn", "s")}<span>AI แก้เลขให้ตามรูปแบบเดิมของมิเตอร์: ${esc(af.from)} → ${esc(af.to)} ตรวจกับรูป</span></div><button class="fixb alt" data-v="${esc(af.from)}" data-ack="1">ใช้ค่าเดิม ${esc(af.from)}</button>` + html;
   if (it.dup) msg("warn", "warn", it.dup);
-  return { html, need: bad || !mid || !!af, can: !!mid && !bad && !af };
+  return { html, need: bad || !mid, can: !!mid && !bad };
 }
 function card(it) {
   const r = it.result || {};
