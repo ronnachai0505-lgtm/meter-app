@@ -422,10 +422,13 @@ function evalItem(it) {
   if (val !== "" && isFinite(v) && mid && last[mid]) { const f = fmtCheck(last[mid].value, String(val));
     f.warns.forEach(w => msg("warn", "warn", w));
     if (f.fix) html += `<button class="fixb" data-v="${esc(f.fix)}">ใช้ค่า ${esc(f.fix)}</button>`; }
+  if (r.fixedFrom != null) msg("warn", "warn", `AI แก้เลขจาก ${esc(String(r.fixedFrom))} ตามประวัติของมิเตอร์ ตรวจกับรูป`);
+  const holdCk = it.val == null && !it.ack && r.check;
+  if (r.check) { msg("warn", "warn", esc(r.check)); if (holdCk && r.value != null) html += `<button class="fixb" data-v="${esc(String(r.value))}" data-ack="1">ยืนยันค่า ${esc(String(r.value))}</button>`; }
   const af = autoFix(it);
   if (af) html = `<div class="msg warn">${ic("warn", "s")}<span>AI แก้เลขให้ตามรูปแบบเดิมของมิเตอร์: ${esc(af.from)} → ${esc(af.to)} ตรวจกับรูป</span></div><button class="fixb alt" data-v="${esc(af.from)}" data-ack="1">ใช้ค่าเดิม ${esc(af.from)}</button>` + html;
   if (it.dup) msg("warn", "warn", it.dup);
-  return { html, need: bad || !mid, can: !!mid && !bad };
+  return { html, need: bad || !mid, can: !!mid && !bad && !holdCk };
 }
 function card(it) {
   const r = it.result || {};
