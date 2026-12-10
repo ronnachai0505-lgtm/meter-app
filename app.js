@@ -384,18 +384,20 @@ function valOf(it) { const r = it.result || {}; return it.val != null ? it.val :
 function fmtCheck(prev, str) {
   const pm = /^(\d+)(?:\.(\d+))?$/.exec(String(prev)), sm = /^(\d+)(?:\.(\d*))?$/.exec(String(str).trim());
   if (!pm || !sm) return { warns: [], fix: null };
-  const ints = pm[1].length, dec = (pm[2] || "").length, pre = pm[1].slice(0, Math.max(1, ints - 5));
-  const ip = sm[1].replace(/^0+(?=\d)/, ""), fp = sm[2] || "", warns = [];
+  const ints = pm[1].length, dec = (pm[2] || "").length, pn = Number(prev), pre = pm[1].slice(0, Math.max(1, ints - 5));
+  const ip = sm[1].replace(/^0+(?=\d)/, ""), fp = sm[2] || "", warns = [], val = Number(ip + "." + (fp || "0"));
+  const plausible = x => x >= pn && x <= pn * 1.15 + 5;   // เพิ่มขึ้นตามปกติ (รวมกรณีเลขขึ้นหลักใหม่ เช่น 999739 → 1000404)
+  if (plausible(val)) return { warns: [], fix: null };
   if (ints >= 4 && ip.length !== ints) warns.push(`ปกติ ${ints} หลักหน้าจุดทศนิยม แต่ได้ ${ip.length} หลัก`);
   else if (ints >= 4 && !ip.startsWith(pre)) warns.push(`หลักหน้าไม่เหมือนครั้งก่อน (ครั้งก่อนขึ้นต้น ${pre})`);
-  if (fp.length > dec + 1 || (ints >= 4 && fp.length <= dec - 2)) warns.push(`ปกติ ทศนิยม ${dec} ตำแหน่ง แต่ได้ ${fp.length}`);
+  if (dec > 0 && (fp.length > dec + 1 || (ints >= 4 && fp.length <= dec - 2))) warns.push(`ปกติ ทศนิยม ${dec} ตำแหน่ง แต่ได้ ${fp.length}`);
   let fix = null;
   if (warns.length) {
     const D = (ip + fp).replace(/^0+(?=\d)/, "");
-    for (const d of [dec]) {
+    for (const d of dec ? [dec] : [0, 1]) {   // ค่าเดิมเป็นจำนวนเต็ม (ยังไม่รู้ทศนิยม): ลองไม่มีทศนิยม หรือ 1 ตำแหน่ง (หลักแดงของมิเตอร์น้ำ)
       if (D.length !== ints + d) continue;
       const c = D.slice(0, ints) + (d ? "." + D.slice(ints) : "");
-      if (Number(c) >= Number(prev) && c.startsWith(pre) && c !== String(str).trim()) { fix = c; break; }
+      if (plausible(Number(c)) && c !== String(str).trim()) { fix = c; break; }
     }
   }
   return { warns, fix };
