@@ -401,7 +401,7 @@ function card(it) {
   const r = it.result || {};
   const dx = it.status === "done" ? evalItem(it) : null, rdy = dx && dx.can;
   const th = `<img class="th" data-img="${it.id}" src="${img[it.id] || ""}" alt="">`;
-  const meta = `${rdy ? `<input type="checkbox" class="sel" ${it.sel ? "checked" : ""}>` : ""}<span class="st ${rdy ? "ready" : it.status === "done" ? "chk" : it.status}">${rdy ? "พร้อมบันทึก" : it.status === "done" ? "รอยืนยัน" : (SN[it.status] || it.status)}</span><span class="fn"><b class="by${it.user === me.user ? " me" : ""}">${it.user === me.user ? "ของฉัน" : esc(it.user)}</b> · ${esc(it.file)}</span>`;
+  const meta = `${rdy ? `<input type="checkbox" class="sel" ${it.sel ? "checked" : ""}>` : ""}<span class="st ${rdy ? "ready" : it.status === "done" ? "chk" : it.status}">${rdy ? "พร้อมบันทึก" : it.status === "done" ? "รอยืนยัน" : (SN[it.status] || it.status)}</span><span class="fn"><b class="by${it.user === me.user ? " me" : ""}">${it.user === me.user ? "คุณ" : esc(it.user)}</b> · ${esc(it.file)}</span>`;
   const rmb = it.user === me.user || me.role === "admin" ? `<button class="x rm" title="ลบรูป">${ic("trash", "s")}</button>` : "";
   if (it.status === "saved") {
     const sv = it.saved || { meter: r.label || "", value: it.val }, m = mById(sv.meter);
