@@ -11,10 +11,14 @@ const IC = {
   trash: '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
   warn: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
   up: '<path d="M12 13v8"/><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="m8 17 4-4 4 4"/>',
+  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  sheet: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 9v12"/><path d="M15 9v12"/>',
+  cr: '<path d="m9 18 6-6-6-6"/>', cl: '<path d="m15 18-6-6 6-6"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>'
 };
 const ic = (n, c) => `<svg class="ic ${c || ""}" viewBox="0 0 24 24">${IC[n]}</svg>`;
-let tok = ls.get("mtok"), me = null, items = [], last = {}, img = {}, tab = "send", pollT = null, saving = false;
+let tok = ls.get("mtok"), me = null, items = [], last = {}, img = {}, tab = "home", pollT = null, saving = false;
 const mById = id => METERS.find(m => m.id === id);
 const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
 let tt; const toast = (t, bad) => { const e = $("#toast"); e.textContent = t; e.className = "toast" + (bad ? " bad" : ""); e.hidden = false; clearTimeout(tt); tt = setTimeout(() => e.hidden = true, 3200); };
@@ -35,8 +39,8 @@ function loginView(mode) {
   <h1>แอป<b>จดมิเตอร์</b></h1><svg class="wave" viewBox="0 0 150 12"><path d="M2 6 Q 14 -2 26 6 T 50 6 T 74 6 T 98 6 T 122 6 T 148 6"/></svg>
   <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"}</div>
   <div class="lcard">
-  <label class="f">ชื่อผู้ใช้</label><input class="in" id="u" autocapitalize="none" autocomplete="username" placeholder="อังกฤษ/ตัวเลข เช่น ch1232">
-  ${mode === "up" ? '<label class="f">ชื่อที่แสดง</label><input class="in" id="n" placeholder="ชื่อ-สกุล">' : ""}
+  <label class="f">รหัสพนักงาน</label><input class="in" id="u" autocapitalize="characters" autocomplete="username" placeholder="เช่น CH-1232">
+  ${mode === "up" ? '<label class="f">ชื่อที่แสดง</label><input class="in" id="n" placeholder="ชื่อ-สกุล (แสดงในรายการ)">' : ""}
   <label class="f">รหัสผ่าน</label><div class="pw"><input class="in" id="p" type="password" autocomplete="${mode === "in" ? "current-password" : "new-password"}" placeholder="อย่างน้อย 6 ตัว"><button type="button" id="sh">แสดง</button></div>
   <div class="err" id="e"></div><button class="btn" id="go">${mode === "in" ? "เข้าสู่ระบบ" : "สมัคร"}</button></div>
   <button class="link" id="sw">${mode === "in" ? "ยังไม่มีบัญชี? สมัครใช้งาน" : "มีบัญชีแล้ว? เข้าสู่ระบบ"}</button></div>`;
@@ -69,13 +73,45 @@ function schedule() { clearTimeout(pollT); if (!me) return; if (items.some(i => 
 /* ---------- เฟรมหลัก ---------- */
 function render() {
   if (!tok || !me) return loginView("in");
+  const tb = [["home", "home", "เมนู"], ["send", "camera", "ส่งรูป"], ["sum", "sheet", "สรุป"]].concat(me.role === "admin" ? [["adm", "users", "ผู้ใช้"]] : []);
   $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo">${ic("gauge")}</span>จดมิเตอร์</div><button class="iconbtn" id="out">${ic("out", "s")}${esc(me.name)}</button></div>
   <div class="view" id="body"></div><div id="barbox"></div>
-  <nav class="tabs"><button id="tS" class="${tab === "send" ? "on" : ""}">${ic("camera")}ส่งรูป</button>${me.role === "admin" ? `<button id="tA" class="${tab === "adm" ? "on" : ""}">${ic("users")}ผู้ใช้</button>` : ""}</nav>`;
+  <nav class="tabs">${tb.map(([k, i, l]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${ic(i)}${l}</button>`).join("")}</nav>`;
   $("#out").onclick = () => { if (confirm("ออกจากระบบ?")) logout(); };
-  $("#tS").onclick = () => { tab = "send"; render(); };
-  if ($("#tA")) $("#tA").onclick = () => { tab = "adm"; render(); };
-  tab === "adm" ? adminView() : sendView();
+  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
+  ({ home: homeView, send: sendView, sum: () => sumView(), adm: adminView })[tab]();
+  window.scrollTo(0, 0);
+}
+function homeView() {
+  $("#barbox").innerHTML = "";
+  const w = items.filter(i => i.status === "waiting" || i.status === "reading").length, ck = items.filter(i => i.status === "done").length;
+  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
+  <button class="card modcard" data-go="send"><span class="qi">${ic("camera")}</span><div><b>ส่งรูปมิเตอร์</b><small>ถ่าย/เลือกรูป ตัวอ่านกรอกเลขให้ แล้วตรวจและบันทึกลงชีท</small></div>${ic("cr")}</button>
+  <button class="card modcard" data-go="sum"><span class="qi">${ic("sheet")}</span><div><b>สรุปเลขมิเตอร์</b><small>ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom</small></div>${ic("cr")}</button>
+  ${me.role === "admin" ? `<button class="card modcard" data-go="adm"><span class="qi">${ic("users")}</span><div><b>จัดการผู้ใช้</b><small>อนุมัติรหัสพนักงานที่สมัครใหม่</small></div>${ic("cr")}</button>` : ""}`;
+  document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { tab = b.dataset.go; render(); });
+  api("summary", { date: today() }).then(j => { const n = j.rows.filter(r => r.cur).length, e = $("#hchip"); if (e && tab === "home") e.textContent = `วันนี้ ${n}/${j.rows.length} มิเตอร์`; }).catch(() => {});
+}
+const dmy = d => { const p = String(d).split("-"); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : d; };
+let sumDate = "", sumData = null;
+const shiftD = (d, n) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+async function sumView(fresh) {
+  $("#barbox").innerHTML = ""; if (!sumDate) sumDate = today();
+  $("#body").innerHTML = `<div class="card slim"><div class="drow" style="margin:0"><button class="x" id="dp">${ic("cl", "s")}</button><input class="in" type="date" id="sd" value="${sumDate}" style="height:44px;text-align:center"><button class="x" id="dn">${ic("cr", "s")}</button></div></div><div id="sumbody"><div class="empty">กำลังโหลด…</div></div>`;
+  const go = d => { sumDate = d || today(); sumData = null; sumView(); };
+  $("#dp").onclick = () => go(shiftD(sumDate, -1)); $("#dn").onclick = () => go(shiftD(sumDate, 1)); $("#sd").onchange = e => go(e.target.value);
+  try { const j = await api("summary", { date: sumDate }); if (tab !== "sum" || j.date !== sumDate) return; sumData = j; paintSum(); }
+  catch (e) { if (tab === "sum") $("#sumbody").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; }
+}
+function paintSum() {
+  const j = sumData, n = j.rows.filter(r => r.cur).length, grp = {};
+  j.rows.forEach(r => (grp[r.type] = grp[r.type] || []).push(r));
+  const miss = j.rows.length - n;
+  let h = `<div class="hero" style="padding:16px"><div><div class="eyebrow">สรุปเลขมิเตอร์ วันที่</div><h2 style="margin:2px 0">${dmy(j.date)}</h2><div class="chips"><span class="chip">บันทึกแล้ว ${n}/${j.rows.length}</span>${miss ? `<span class="chip">ยังไม่มี ${miss}</span>` : ""}</div></div><button class="btn sm" id="cp" style="width:auto;background:rgba(255,255,255,.22);position:relative;z-index:1">${ic("copy", "s")}คัดลอก</button></div>`;
+  ["Electricity", "Water", "Gas"].forEach(t => { if (!grp[t]) return; h += `<div class="sec-t"><span>${t}</span><span>${grp[t].filter(r => r.cur).length}/${grp[t].length}</span></div><div class="card" style="padding:4px 12px">` +
+    grp[t].map(r => { const used = r.cur && r.prev ? +(r.cur.value - r.prev.value).toFixed(3) : null; return `<div class="srow${r.cur ? "" : " miss"}"><div class="sn">${esc(r.name)}${r.cur ? `<small>${esc(r.cur.who)}${used != null ? " · ใช้ " + used : ""}</small>` : "<small>ยังไม่มีค่า</small>"}</div><b>${r.cur ? r.cur.value : "—"}</b></div>`; }).join("") + "</div>"; });
+  $("#sumbody").innerHTML = h;
+  $("#cp").onclick = async () => { const tsv = ["ประเภทมิเตอร์\tชื่อมิเตอร์\tวันที่\tเลขมิเตอร์"].concat(j.rows.filter(r => r.cur).map(r => [r.type, r.name, dmy(j.date), r.cur.value].join("\t"))).join("\n"); try { await navigator.clipboard.writeText(tsv); toast("คัดลอกแล้ว " + n + " แถว"); } catch (e) { toast("คัดลอกไม่ได้", 1); } };
 }
 function sendView() {
   $("#body").innerHTML = `<div id="hero"></div>

@@ -73,3 +73,9 @@ select.in,.in.sel{height:46px;margin-top:10px}
 .flt button{font-size:.78rem;padding:0 4px}
 .brow{display:flex;gap:8px}.brow .btn{height:48px;font-size:.9rem}.brow #selall{flex:1.1}.brow #all{flex:1}.sel{width:22px;height:22px;accent-color:var(--ok);flex:none}
 .bar .hint{font-size:.76rem}
+
+.modcard{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:16px}.modcard b{display:block;font-size:1.05rem}.modcard small{color:var(--mute);font-size:.82rem;line-height:1.3;display:block}.modcard>div{flex:1}
+.qi{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:color-mix(in srgb,var(--brand) 16%,transparent);color:var(--brandDeep);flex:none}.qi .ic{width:24px;height:24px}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.srow:last-child{border-bottom:0}
+.srow .sn{min-width:0;font-weight:600;font-size:.92rem;overflow-wrap:anywhere}.srow small{display:block;font-weight:400;font-size:.74rem;color:var(--mute)}
+.srow b{font-variant-numeric:tabular-nums;font-size:1.05rem;white-space:nowrap}.srow.miss b,.srow.miss .sn{color:var(--mute);font-weight:500}
