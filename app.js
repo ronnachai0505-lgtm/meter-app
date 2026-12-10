@@ -70,7 +70,7 @@ function logout() { tok = ""; ls.del("mtok"); ls.del("msnap"); me = null; clearT
 function loginView(mode) {
   $("#app").innerHTML = `<div class="login"><div class="lt">${langBtn()}${themeBtn()}</div><div class="logo">${ic("gauge")}</div>
   <h1>แอป<b>จดมิเตอร์</b></h1><svg class="wave" viewBox="0 0 150 12"><path d="M2 6 Q 14 -2 26 6 T 50 6 T 74 6 T 98 6 T 122 6 T 148 6"/></svg>
-  <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"} · เวอร์ชัน 16</div>
+  <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"} · เวอร์ชัน 17</div>
   <div class="lcard">
   <label class="f">รหัสพนักงาน</label><input class="in" id="u" autocapitalize="characters" autocomplete="username" placeholder="เช่น CH-1232">
   ${mode === "up" ? '<label class="f">ชื่อที่แสดง</label><input class="in" id="n" placeholder="ชื่อ-สกุล (แสดงในรายการ)">' : ""}
@@ -111,11 +111,11 @@ function schedule() { clearTimeout(pollT); if (!me) return; if (items.some(i => 
 function render() {
   if (!tok || !me) return loginView("in");
   const tb = [["home", "home", "เมนู"], ["send", "camera", "ส่งรูป"], ["sum", "sheet", "สรุป"]].concat(me.role === "admin" ? [["adm", "users", "ผู้ใช้"]] : []);
-  $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo">${ic("gauge")}</span>จดมิเตอร์</div><div class="rt2">${langBtn()}${themeBtn()}<button class="iconbtn" id="out">${ic("out", "s")}${esc(me.name)}</button></div></div>
+  $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo">${ic("gauge")}</span>จดมิเตอร์</div><div class="rt2">${langBtn()}${themeBtn()}<button class="iconbtn" id="acct" aria-label="บัญชีของฉัน"><span class="av">${esc((me.name || me.user || "?").charAt(0).toUpperCase())}</span><span class="an">${esc(me.name)}</span>${ic("cd", "s")}</button></div></div>
   <div class="view" id="body"></div><div id="barbox"></div>
   <nav class="tabs">${tb.map(([k, i, l]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${ic(i)}${l}</button>`).join("")}</nav>`;
   wireTheme();
-  $("#out").onclick = () => { if (confirm("ออกจากระบบ?")) logout(); };
+  $("#acct").onclick = openAcct;
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
   ({ home: homeView, send: sendView, sum: sumView, adm: adminView })[tab]();
   window.scrollTo(0, 0);
@@ -123,7 +123,7 @@ function render() {
 function homeView() {
   $("#barbox").innerHTML = "";
   const w = items.filter(i => i.status === "waiting" || i.status === "reading").length, ck = items.filter(i => i.status === "done").length;
-  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์ · เวอร์ชัน 16</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
+  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์ · เวอร์ชัน 17</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
   <button class="card modcard" data-go="send"><span class="qi">${ic("camera")}</span><div><b>ส่งรูปมิเตอร์</b><small>ถ่าย/เลือกรูป ตัวอ่านกรอกเลขให้ แล้วตรวจและบันทึกลงชีท</small></div>${ic("cr")}</button>
   <button class="card modcard" data-go="sum"><span class="qi">${ic("sheet")}</span><div><b>สรุปเลขมิเตอร์</b><small>ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom</small></div>${ic("cr")}</button>
   ${me.role === "admin" ? `<button class="card modcard" data-go="adm"><span class="qi">${ic("users")}</span><div><b>จัดการผู้ใช้</b><small>อนุมัติรหัสพนักงานที่สมัครใหม่</small></div>${ic("cr")}</button>` : ""}`;
@@ -488,6 +488,37 @@ function wire(it) {
   m.onchange = redo; v.oninput = redo;
 }
 
+/* ---------- บัญชีของฉัน ---------- */
+function openAcct() {
+  if ($("#acctbg")) return;
+  const el = document.createElement("div"); el.id = "acctbg"; el.className = "sheet-bg";
+  el.innerHTML = `<div class="sheet"><div class="ah"><span class="avatar big">${esc((me.name || me.user || "?").charAt(0).toUpperCase())}</span><div><h3>${esc(me.name)}</h3><div class="sub" style="color:var(--mute)">${esc(me.user)} · ${me.role === "admin" ? "ผู้ดูแล" : "พนักงาน"}</div></div></div>
+  <div class="sec-t" style="margin:16px 2px 0"><span>เปลี่ยนรหัสผ่าน</span></div>
+  <label class="f">รหัสผ่านปัจจุบัน</label><input class="in" id="op" type="password" autocomplete="current-password">
+  <label class="f">รหัสผ่านใหม่</label><input class="in" id="n1" type="password" autocomplete="new-password" placeholder="อย่างน้อย 6 ตัว">
+  <label class="f">ยืนยันรหัสผ่านใหม่</label><input class="in" id="n2" type="password" autocomplete="new-password">
+  <div class="err" id="ae"></div><button class="btn" id="apw">เปลี่ยนรหัสผ่าน</button>
+  <div class="hint2">ล็อกอินจะรีเซ็ตทุกวันเวลา 06:00 น. ต้องเข้าสู่ระบบใหม่</div>
+  <div class="brow" style="margin-top:12px"><button class="btn sec" id="ac">ปิด</button><button class="btn out" id="alo">${ic("out")}ออกจากระบบ</button></div></div>`;
+  document.body.appendChild(el);
+  const close = () => el.remove(), err = (t, g) => { const e = $("#ae"); e.textContent = t; e.className = "err" + (g ? " good" : ""); };
+  el.onclick = e => { if (e.target === el) close(); };
+  $("#ac").onclick = close;
+  $("#alo").onclick = () => { if (confirm("ออกจากระบบ?")) { close(); logout(); } };
+  $("#apw").onclick = async () => {
+    const o = $("#op").value, a = $("#n1").value, b = $("#n2").value; err("");
+    if (a.length < 6) return err("รหัสผ่านอย่างน้อย 6 ตัว");
+    if (a !== b) return err("รหัสผ่านใหม่ไม่ตรงกัน");
+    const btn = $("#apw"); btn.disabled = true;
+    try { await api("changePw", { oldPass: o, newPass: a }); err("เปลี่ยนรหัสผ่านแล้ว", true); $("#op").value = $("#n1").value = $("#n2").value = ""; setTimeout(close, 1200); }
+    catch (e) { err(e.message); }
+    btn.disabled = false;
+  };
+}
+function tokExpired() { try { const p = atob(tok.split(".")[0].replace(/-/g, "+").replace(/_/g, "/")).split("|"); return Number(p[1]) < Date.now(); } catch (e) { return false; } }
+function checkExp() { if (tok && me && tokExpired()) { const b = $("#acctbg"); if (b) b.remove(); logout(); } }
+setInterval(checkExp, 30000); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkExp(); });
+
 /* ---------- ผู้ดูแล ---------- */
 let admUsers = null;
 async function adminView() {
@@ -533,5 +564,5 @@ function sheet(kind, code) {
   $("#p").onclick = () => { const pw = prompt("รหัสผ่านใหม่ของ " + u.user + " (อย่างน้อย 6 ตัว)"); if (pw) act(() => api("resetPw", { target: u.user, pass: pw }), "ตั้งรหัสผ่านใหม่แล้ว"); };
 }
 
-(async () => { if (tok) { try { await start(); } catch (e) { render(); } } else render(); })();
+(async () => { if (tok && tokExpired()) { tok = ""; ls.del("mtok"); ls.del("msnap"); } if (tok) { try { await start(); } catch (e) { render(); } } else render(); })();
 })();

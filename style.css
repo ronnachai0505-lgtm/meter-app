@@ -169,3 +169,9 @@ label.f{font-size:.78rem;text-transform:none;letter-spacing:.01em;margin:14px 2p
 .mt thead th{font-size:.74rem;text-transform:none}
 .smode{border:1px solid var(--hair)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.iconbtn{padding:0 10px 0 5px;gap:8px;max-width:210px}.iconbtn .an{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.av{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--brand),#7C6FD6);color:#fff;font-weight:700;font-size:.85rem;flex:none}
+.avatar.big{width:52px;height:52px;font-size:1.2rem}.ah{display:flex;align-items:center;gap:14px}.ah h3{margin:0}
+.hint2{text-align:center;color:var(--mute);font-size:.78rem;margin-top:12px}
+.btn.out{background:var(--badbg);color:var(--bad);box-shadow:none;border:1px solid color-mix(in srgb,var(--bad) 25%,transparent)}
