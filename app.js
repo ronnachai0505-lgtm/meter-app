@@ -15,9 +15,25 @@ const IC = {
   sheet: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 9v12"/><path d="M15 9v12"/>',
   cr: '<path d="m9 18 6-6-6-6"/>', cl: '<path d="m15 18-6-6 6-6"/>',
   copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
+  mon: '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
+  dl: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+  cd: '<path d="m6 9 6 6 6-6"/>',
   gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>'
 };
 const ic = (n, c) => `<svg class="ic ${c || ""}" viewBox="0 0 24 24">${IC[n]}</svg>`;
+const THEMES = ["auto", "light", "dark"], TN = { auto: "อัตโนมัติ", light: "สว่าง", dark: "มืด" }, TI = { auto: "mon", light: "sun", dark: "moon" };
+let theme = ls.get("mtheme") || "auto";
+function applyTheme() {
+  const r = document.documentElement; if (theme === "auto") r.removeAttribute("data-theme"); else r.setAttribute("data-theme", theme);
+  const dk = theme === "dark" || (theme === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+  let m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dk ? "#12151B" : "#4F8FE0";
+}
+if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+const themeBtn = () => `<button class="tbtn" id="thm" title="ธีม: ${TN[theme]}">${ic(TI[theme])}</button>`;
+function wireTheme() { const b = $("#thm"); if (b) b.onclick = () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % 3]; ls.set("mtheme", theme === "auto" ? "" : theme); applyTheme(); toast("ธีม: " + TN[theme]); const n = $("#thm"); if (n) { n.outerHTML = themeBtn(); wireTheme(); } }; }
+applyTheme();
 let tok = ls.get("mtok"), me = null, items = [], last = {}, img = {}, tab = "home", pollT = null, saving = false;
 const mById = id => METERS.find(m => m.id === id);
 const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
@@ -35,15 +51,16 @@ function logout() { tok = ""; ls.del("mtok"); ls.del("msnap"); me = null; clearT
 
 /* ---------- เข้าสู่ระบบ ---------- */
 function loginView(mode) {
-  $("#app").innerHTML = `<div class="login"><div class="logo">${ic("gauge")}</div>
+  $("#app").innerHTML = `<div class="login">${themeBtn()}<div class="logo">${ic("gauge")}</div>
   <h1>แอป<b>จดมิเตอร์</b></h1><svg class="wave" viewBox="0 0 150 12"><path d="M2 6 Q 14 -2 26 6 T 50 6 T 74 6 T 98 6 T 122 6 T 148 6"/></svg>
-  <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"} · เวอร์ชัน 9</div>
+  <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"} · เวอร์ชัน 10</div>
   <div class="lcard">
   <label class="f">รหัสพนักงาน</label><input class="in" id="u" autocapitalize="characters" autocomplete="username" placeholder="เช่น CH-1232">
   ${mode === "up" ? '<label class="f">ชื่อที่แสดง</label><input class="in" id="n" placeholder="ชื่อ-สกุล (แสดงในรายการ)">' : ""}
   <label class="f">รหัสผ่าน</label><div class="pw"><input class="in" id="p" type="password" autocomplete="${mode === "in" ? "current-password" : "new-password"}" placeholder="อย่างน้อย 6 ตัว"><button type="button" id="sh">แสดง</button></div>
   <div class="err" id="e"></div><button class="btn" id="go">${mode === "in" ? "เข้าสู่ระบบ" : "สมัคร"}</button></div>
   <button class="link" id="sw">${mode === "in" ? "ยังไม่มีบัญชี? สมัครใช้งาน" : "มีบัญชีแล้ว? เข้าสู่ระบบ"}</button></div>`;
+  wireTheme();
   $("#sw").onclick = () => loginView(mode === "in" ? "up" : "in");
   $("#sh").onclick = () => { const p = $("#p"); p.type = p.type === "password" ? "text" : "password"; $("#sh").textContent = p.type === "password" ? "แสดง" : "ซ่อน"; };
   const err = (t, g) => { const e = $("#e"); e.textContent = t; e.className = "err" + (g ? " good" : ""); };
@@ -74,9 +91,10 @@ function schedule() { clearTimeout(pollT); if (!me) return; if (items.some(i => 
 function render() {
   if (!tok || !me) return loginView("in");
   const tb = [["home", "home", "เมนู"], ["send", "camera", "ส่งรูป"], ["sum", "sheet", "สรุป"]].concat(me.role === "admin" ? [["adm", "users", "ผู้ใช้"]] : []);
-  $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo">${ic("gauge")}</span>จดมิเตอร์</div><button class="iconbtn" id="out">${ic("out", "s")}${esc(me.name)}</button></div>
+  $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo">${ic("gauge")}</span>จดมิเตอร์</div><div class="rt2">${themeBtn()}<button class="iconbtn" id="out">${ic("out", "s")}${esc(me.name)}</button></div></div>
   <div class="view" id="body"></div><div id="barbox"></div>
   <nav class="tabs">${tb.map(([k, i, l]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${ic(i)}${l}</button>`).join("")}</nav>`;
+  wireTheme();
   $("#out").onclick = () => { if (confirm("ออกจากระบบ?")) logout(); };
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
   ({ home: homeView, send: sendView, sum: () => sumView(), adm: adminView })[tab]();
@@ -85,7 +103,7 @@ function render() {
 function homeView() {
   $("#barbox").innerHTML = "";
   const w = items.filter(i => i.status === "waiting" || i.status === "reading").length, ck = items.filter(i => i.status === "done").length;
-  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์ · เวอร์ชัน 9</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
+  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์ · เวอร์ชัน 10</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
   <button class="card modcard" data-go="send"><span class="qi">${ic("camera")}</span><div><b>ส่งรูปมิเตอร์</b><small>ถ่าย/เลือกรูป ตัวอ่านกรอกเลขให้ แล้วตรวจและบันทึกลงชีท</small></div>${ic("cr")}</button>
   <button class="card modcard" data-go="sum"><span class="qi">${ic("sheet")}</span><div><b>สรุปเลขมิเตอร์</b><small>ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom</small></div>${ic("cr")}</button>
   ${me.role === "admin" ? `<button class="card modcard" data-go="adm"><span class="qi">${ic("users")}</span><div><b>จัดการผู้ใช้</b><small>อนุมัติรหัสพนักงานที่สมัครใหม่</small></div>${ic("cr")}</button>` : ""}`;
@@ -103,14 +121,54 @@ async function sumView(fresh) {
   try { const j = await api("summary", { date: sumDate }); if (tab !== "sum" || j.date !== sumDate) return; sumData = j; paintSum(); }
   catch (e) { if (tab === "sum") $("#sumbody").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; }
 }
+let sumOpen = {}; try { sumOpen = JSON.parse(ls.get("msumopen") || "{}"); } catch (e) {}
+const isOpen = t => sumOpen[t] !== false;
+function crc32(b) { let c, crc = -1; if (!crc32.t) { crc32.t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crc32.t[n] = c >>> 0; } } for (let i = 0; i < b.length; i++) crc = crc32.t[(crc ^ b[i]) & 255] ^ (crc >>> 8); return (crc ^ -1) >>> 0; }
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], cd = []; let off = 0;
+  const u16 = n => [n & 255, (n >> 8) & 255], u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  const d = new Date(), dd = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(), tt = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  files.forEach(f => {
+    const nm = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+    const lh = Uint8Array.from([0x50, 0x4b, 3, 4, 20, 0, 0, 8, 0, 0, ...u16(tt), ...u16(dd), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nm.length), 0, 0]);
+    parts.push(lh, nm, data);
+    cd.push(Uint8Array.from([0x50, 0x4b, 1, 2, 20, 0, 20, 0, 0, 8, 0, 0, ...u16(tt), ...u16(dd), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nm.length), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...u32(off)]), nm);
+    off += lh.length + nm.length + data.length;
+  });
+  const cdLen = cd.reduce((s, x) => s + x.length, 0);
+  return new Blob([...parts, ...cd, Uint8Array.from([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(files.length), ...u16(files.length), ...u32(cdLen), ...u32(off), 0, 0])], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+function exportXlsx(j) {
+  const rows = j.rows.filter(r => r.cur), X = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const str = (v, st) => `<c t="inlineStr"${st ? ` s="${st}"` : ""}><is><t xml:space="preserve">${X(v)}</t></is></c>`;
+  let sd = `<row r="1">${["ประเภทมิเตอร์", "ชื่อมิเตอร์", "วันที่", "เลขมิเตอร์", "Picture", "Filler"].map(h => str(h, 1)).join("")}</row>`;
+  rows.forEach((r, i) => { sd += `<row r="${i + 2}">${str(r.type)}${str(r.name)}${str(dmy(j.date))}<c><v>${r.cur.value}</v></c>${str("")}${str(r.cur.who)}</row>`; });
+  const files = [
+    { name: "[Content_Types].xml", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+    { name: "_rels/.rels", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name: "xl/workbook.xml", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Form collection results" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+    { name: "xl/_rels/workbook.xml.rels", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    { name: "xl/styles.xml", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>' },
+    { name: "xl/worksheets/sheet1.xml", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="16" customWidth="1"/><col min="2" max="2" width="42" customWidth="1"/><col min="3" max="3" width="13" customWidth="1"/><col min="4" max="4" width="16" customWidth="1"/><col min="5" max="6" width="18" customWidth="1"/></cols><sheetData>' + sd + "</sheetData></worksheet>" }
+  ];
+  const url = URL.createObjectURL(zipStore(files)), el = document.createElement("a");
+  el.href = url; el.download = `Meter_form_${j.date}.xlsx`; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast("ส่งออก Excel แล้ว " + rows.length + " แถว");
+}
 function paintSum() {
   const j = sumData, n = j.rows.filter(r => r.cur).length, grp = {};
   j.rows.forEach(r => (grp[r.type] = grp[r.type] || []).push(r));
-  const miss = j.rows.length - n;
-  let h = `<div class="hero" style="padding:16px"><div><div class="eyebrow">สรุปเลขมิเตอร์ วันที่</div><h2 style="margin:2px 0">${dmy(j.date)}</h2><div class="chips"><span class="chip">บันทึกแล้ว ${n}/${j.rows.length}</span>${miss ? `<span class="chip">ยังไม่มี ${miss}</span>` : ""}</div></div><button class="btn sm" id="cp" style="width:auto;background:rgba(255,255,255,.22);position:relative;z-index:1">${ic("copy", "s")}คัดลอก</button></div>`;
-  ["Electricity", "Water", "Gas"].forEach(t => { if (!grp[t]) return; h += `<div class="sec-t"><span>${t}</span><span>${grp[t].filter(r => r.cur).length}/${grp[t].length}</span></div><div class="card" style="padding:4px 12px">` +
-    grp[t].map(r => { const used = r.cur && r.prev ? +(r.cur.value - r.prev.value).toFixed(3) : null; return `<div class="srow${r.cur ? "" : " miss"}"><div class="sn">${esc(r.name)}${r.cur ? `<small>${esc(r.cur.who)}${used != null ? " · ใช้ " + used : ""}</small>` : "<small>ยังไม่มีค่า</small>"}</div><b>${r.cur ? r.cur.value : "—"}</b></div>`; }).join("") + "</div>"; });
+  const miss = j.rows.length - n, types = ["Electricity", "Water", "Gas"].filter(t => grp[t]);
+  let h = `<div class="hero sumhero"><div style="position:relative;z-index:1"><div class="eyebrow">สรุปเลขมิเตอร์ วันที่</div><h2 style="margin:2px 0 8px">${dmy(j.date)}</h2><div class="chips"><span class="chip">บันทึกแล้ว ${n}/${j.rows.length}</span>${miss ? `<span class="chip">ยังไม่มี ${miss}</span>` : ""}</div></div>
+  <div class="hb-row"><button class="hb" id="cp">${ic("copy", "s")}คัดลอก</button><button class="hb" id="xl">${ic("dl", "s")}Export Excel</button></div></div>
+  <div class="tools"><button id="tg">${types.every(isOpen) ? "ย่อทั้งหมด" : "ขยายทั้งหมด"}</button></div>`;
+  types.forEach(t => { const open = isOpen(t); h += `<button class="gh${open ? "" : " shut"}" data-g="${t}"><span class="l">${ic("cd", "s")}${t}</span><span class="cnt">${grp[t].filter(r => r.cur).length}/${grp[t].length}</span></button>` + (open ? `<div class="card" style="padding:4px 12px;margin-top:0">` +
+    grp[t].map(r => { const used = r.cur && r.prev ? +(r.cur.value - r.prev.value).toFixed(3) : null; return `<div class="srow${r.cur ? "" : " miss"}"><div class="sn">${esc(r.name)}${r.cur ? `<small>${esc(r.cur.who)}${used != null ? " · ใช้ " + used : ""}</small>` : "<small>ยังไม่มีค่า</small>"}</div><b>${r.cur ? r.cur.value : "—"}</b></div>`; }).join("") + "</div>" : ""); });
   $("#sumbody").innerHTML = h;
+  const save = () => ls.set("msumopen", JSON.stringify(sumOpen));
+  document.querySelectorAll(".gh").forEach(b => b.onclick = () => { sumOpen[b.dataset.g] = !isOpen(b.dataset.g); save(); paintSum(); });
+  $("#tg").onclick = () => { const o = !types.every(isOpen); types.forEach(t => sumOpen[t] = o); save(); paintSum(); };
+  $("#xl").onclick = () => { if (!n) return toast("ยังไม่มีค่าให้ส่งออก", 1); try { exportXlsx(j); } catch (e) { toast("ส่งออกไม่ได้: " + e.message, 1); } };
   $("#cp").onclick = async () => { const tsv = ["ประเภทมิเตอร์\tชื่อมิเตอร์\tวันที่\tเลขมิเตอร์"].concat(j.rows.filter(r => r.cur).map(r => [r.type, r.name, dmy(j.date), r.cur.value].join("\t"))).join("\n"); try { await navigator.clipboard.writeText(tsv); toast("คัดลอกแล้ว " + n + " แถว"); } catch (e) { toast("คัดลอกไม่ได้", 1); } };
 }
 function sendView() {
