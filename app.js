@@ -31,8 +31,9 @@ function applyTheme() {
   let m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dk ? "#12151B" : "#4F8FE0";
 }
 if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+const langBtn = () => `<button class="tbtn lbtn" id="lng" title="Language">${I18N.label()}</button>`;
 const themeBtn = () => `<button class="tbtn" id="thm" title="ธีม: ${TN[theme]}">${ic(TI[theme])}</button>`;
-function wireTheme() { const b = $("#thm"); if (b) b.onclick = () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % 3]; ls.set("mtheme", theme === "auto" ? "" : theme); applyTheme(); toast("ธีม: " + TN[theme]); const n = $("#thm"); if (n) { n.outerHTML = themeBtn(); wireTheme(); } }; }
+function wireTheme() { const lg = $("#lng"); if (lg) lg.onclick = () => { I18N.cycle(); lg.textContent = I18N.label(); }; const b = $("#thm"); if (b) b.onclick = () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % 3]; ls.set("mtheme", theme === "auto" ? "" : theme); applyTheme(); toast("ธีม: " + TN[theme]); const n = $("#thm"); if (n) { n.outerHTML = themeBtn(); wireTheme(); } }; }
 applyTheme();
 let tok = ls.get("mtok"), me = null, items = [], last = {}, img = {}, tab = "home", pollT = null, saving = false;
 const mById = id => METERS.find(m => m.id === id);
@@ -51,9 +52,9 @@ function logout() { tok = ""; ls.del("mtok"); ls.del("msnap"); me = null; clearT
 
 /* ---------- เข้าสู่ระบบ ---------- */
 function loginView(mode) {
-  $("#app").innerHTML = `<div class="login">${themeBtn()}<div class="logo">${ic("gauge")}</div>
+  $("#app").innerHTML = `<div class="login"><div class="lt">${langBtn()}${themeBtn()}</div><div class="logo">${ic("gauge")}</div>
   <h1>แอป<b>จดมิเตอร์</b></h1><svg class="wave" viewBox="0 0 150 12"><path d="M2 6 Q 14 -2 26 6 T 50 6 T 74 6 T 98 6 T 122 6 T 148 6"/></svg>
-  <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"} · เวอร์ชัน 10</div>
+  <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"} · เวอร์ชัน 11</div>
   <div class="lcard">
   <label class="f">รหัสพนักงาน</label><input class="in" id="u" autocapitalize="characters" autocomplete="username" placeholder="เช่น CH-1232">
   ${mode === "up" ? '<label class="f">ชื่อที่แสดง</label><input class="in" id="n" placeholder="ชื่อ-สกุล (แสดงในรายการ)">' : ""}
@@ -91,19 +92,19 @@ function schedule() { clearTimeout(pollT); if (!me) return; if (items.some(i => 
 function render() {
   if (!tok || !me) return loginView("in");
   const tb = [["home", "home", "เมนู"], ["send", "camera", "ส่งรูป"], ["sum", "sheet", "สรุป"]].concat(me.role === "admin" ? [["adm", "users", "ผู้ใช้"]] : []);
-  $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo">${ic("gauge")}</span>จดมิเตอร์</div><div class="rt2">${themeBtn()}<button class="iconbtn" id="out">${ic("out", "s")}${esc(me.name)}</button></div></div>
+  $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo">${ic("gauge")}</span>จดมิเตอร์</div><div class="rt2">${langBtn()}${themeBtn()}<button class="iconbtn" id="out">${ic("out", "s")}${esc(me.name)}</button></div></div>
   <div class="view" id="body"></div><div id="barbox"></div>
   <nav class="tabs">${tb.map(([k, i, l]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${ic(i)}${l}</button>`).join("")}</nav>`;
   wireTheme();
   $("#out").onclick = () => { if (confirm("ออกจากระบบ?")) logout(); };
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
-  ({ home: homeView, send: sendView, sum: () => sumView(), adm: adminView })[tab]();
+  ({ home: homeView, send: sendView, sum: sumView, adm: adminView })[tab]();
   window.scrollTo(0, 0);
 }
 function homeView() {
   $("#barbox").innerHTML = "";
   const w = items.filter(i => i.status === "waiting" || i.status === "reading").length, ck = items.filter(i => i.status === "done").length;
-  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์ · เวอร์ชัน 10</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
+  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์ · เวอร์ชัน 11</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
   <button class="card modcard" data-go="send"><span class="qi">${ic("camera")}</span><div><b>ส่งรูปมิเตอร์</b><small>ถ่าย/เลือกรูป ตัวอ่านกรอกเลขให้ แล้วตรวจและบันทึกลงชีท</small></div>${ic("cr")}</button>
   <button class="card modcard" data-go="sum"><span class="qi">${ic("sheet")}</span><div><b>สรุปเลขมิเตอร์</b><small>ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom</small></div>${ic("cr")}</button>
   ${me.role === "admin" ? `<button class="card modcard" data-go="adm"><span class="qi">${ic("users")}</span><div><b>จัดการผู้ใช้</b><small>อนุมัติรหัสพนักงานที่สมัครใหม่</small></div>${ic("cr")}</button>` : ""}`;
@@ -113,13 +114,143 @@ function homeView() {
 const dmy = d => { const p = String(d).split("-"); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : d; };
 let sumDate = "", sumData = null;
 const shiftD = (d, n) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-async function sumView(fresh) {
-  $("#barbox").innerHTML = ""; if (!sumDate) sumDate = today();
-  $("#body").innerHTML = `<div class="card slim"><div class="drow" style="margin:0"><button class="x" id="dp">${ic("cl", "s")}</button><input class="in" type="date" id="sd" value="${sumDate}" style="height:44px;text-align:center"><button class="x" id="dn">${ic("cr", "s")}</button></div></div><div id="sumbody"><div class="empty">กำลังโหลด…</div></div>`;
-  const go = d => { sumDate = d || today(); sumData = null; sumView(); };
+async function dayView(fresh) {
+  if (!sumDate) sumDate = today();
+  $("#sumhost").innerHTML = `<div class="card slim"><div class="drow" style="margin:0"><button class="x" id="dp">${ic("cl", "s")}</button><input class="in" type="date" id="sd" value="${sumDate}" style="height:44px;text-align:center"><button class="x" id="dn">${ic("cr", "s")}</button></div></div><div id="sumbody"><div class="empty">กำลังโหลด…</div></div>`;
+  const go = d => { sumDate = d || today(); sumData = null; dayView(); };
   $("#dp").onclick = () => go(shiftD(sumDate, -1)); $("#dn").onclick = () => go(shiftD(sumDate, 1)); $("#sd").onchange = e => go(e.target.value);
   try { const j = await api("summary", { date: sumDate }); if (tab !== "sum" || j.date !== sumDate) return; sumData = j; paintSum(); }
   catch (e) { if (tab === "sum") $("#sumbody").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; }
+}
+/* ---------- สรุปรายเดือน / หน่วยงาน ---------- */
+const TORD = ["Water", "Gas", "Electricity"];
+const DEPTS = {
+  Water: [["Workshop", ["Water05"]], ["MTN", ["Water02", "Water03", "Water04", "Water07"]], ["Office", ["Water06"]]],
+  Gas: [["Workshop", ["Gas04", "Gas05", "Gas06", "Gas07"]], ["MTN", ["Gas02"]]],
+  Electricity: [["Workshop", ["DB-24", "DB-25", "DB-30"]], ["MTN", ["DB-02", "DB-04", "DB-05", "DB-06", "DB-07", "DB-08", "DB-09", "DB-11", "DB-16", "DB-34", "DB-36"]],
+    ["Packing in", ["DB-22", "DB-23"]], ["Packing out", ["DB-20", "DB-35"]], ["Office", ["DB-03", "DB-28", "DB-29", "DB-31", "DB-32", "DB-33"]], ["Warehouse", ["DB-10", "DB-26"]]]
+};
+const UNITS = { Water: "Water(L)", Gas: "Gas(m3)", Electricity: "Electricity(kw/h)" };
+let sumMode = ls.get("msummode") || "day", monthSel = "", monthData = null, monthShow = ls.get("mshow") || "read";
+const r3 = v => +v.toFixed(3), fmtN = v => v == null ? "–" : Number.isInteger(v) ? String(v) : String(r3(v));
+const shiftM = (m, n) => { const [y, mo] = m.split("-").map(Number), d = new Date(Date.UTC(y, mo - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+function monthModel(j) {
+  const [y, m] = j.month.split("-").map(Number), nd = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const days = [...Array(nd)].map((_, i) => `${j.month}-${String(i + 1).padStart(2, "0")}`), dates = days.concat(j.nextFirst);
+  const rows = TORD.flatMap(t => j.rows.filter(r => r.type === t)), byId = Object.fromEntries(rows.map(r => [r.id, r]));
+  const rd = (r, d) => { const x = r.v[d]; return x ? x.v : null; };
+  const use = (r, i) => { const a = rd(r, days[i]), b = rd(r, dates[i + 1]); return a != null && b != null ? r3(b - a) : null; };
+  const depts = TORD.map(t => {
+    const areas = DEPTS[t].map(([nm, ids]) => ({ nm, ids, vals: days.map((_, i) => r3(ids.reduce((s, id) => s + (byId[id] ? use(byId[id], i) || 0 : 0), 0))), has: days.map((_, i) => ids.some(id => byId[id] && use(byId[id], i) != null)) }));
+    const w = byId.Water01, tot = t === "Water" ? { vals: days.map((_, i) => w ? use(w, i) || 0 : 0), has: days.map((_, i) => !!w && use(w, i) != null), id: "Water01" }
+      : { vals: days.map((_, i) => r3(areas.reduce((s, a) => s + a.vals[i], 0))), has: days.map((_, i) => areas.some(a => a.has[i])) };
+    return { t, areas, tot };
+  });
+  return { j, days, dates, rows, byId, rd, use, depts, nd };
+}
+function sumView() {
+  $("#barbox").innerHTML = "";
+  $("#body").innerHTML = `<div class="smode">${[["day", "วัน"], ["month", "เดือน"], ["dept", "หน่วยงาน"]].map(([k, l]) => `<button data-m="${k}" class="${sumMode === k ? "on" : ""}">${l}</button>`).join("")}</div><div id="sumhost"></div>`;
+  $("#body").classList.toggle("wide", sumMode !== "day");
+  document.querySelectorAll(".smode button").forEach(b => b.onclick = () => { sumMode = b.dataset.m; ls.set("msummode", sumMode); sumView(); });
+  if (sumMode === "day") dayView(); else monthView();
+}
+async function monthView() {
+  if (!monthSel) monthSel = today().slice(0, 7);
+  $("#sumhost").innerHTML = `<div class="card slim"><div class="drow" style="margin:0"><button class="x" id="mp">${ic("cl", "s")}</button><input class="in" type="month" id="ms" value="${monthSel}" style="height:44px;text-align:center"><button class="x" id="mn">${ic("cr", "s")}</button></div></div><div id="mbody"><div class="empty">กำลังโหลด…</div></div>`;
+  const go = m => { if (m) { monthSel = m; monthData = null; monthView(); } };
+  $("#mp").onclick = () => go(shiftM(monthSel, -1)); $("#mn").onclick = () => go(shiftM(monthSel, 1)); $("#ms").onchange = e => go(e.target.value);
+  try { const j = await api("month", { month: monthSel }); if (tab !== "sum" || sumMode === "day" || j.month !== monthSel) return; monthData = j; paintMonth(); }
+  catch (e) { if (tab === "sum" && sumMode !== "day") $("#mbody").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; }
+}
+function paintMonth() {
+  const M = monthModel(monthData), td = today(), dept = sumMode === "dept", use = monthShow === "use";
+  const hd = `<th class="c0">${dept ? "หน่วยงาน" : "ชื่อมิเตอร์"}</th>${M.days.map(d => `<th class="${d === td ? "td" : ""}">${+d.slice(8)}</th>`).join("")}${dept || use ? '<th class="sm">รวม</th>' : ""}`;
+  let rows = "";
+  if (dept) {
+    M.depts.forEach(g => {
+      rows += `<tr class="mg"><td class="c0">${UNITS[g.t]}</td><td colspan="${M.nd + 1}"></td></tr>`;
+      const line = (nm, a, bold) => { const sum = r3(a.vals.reduce((s, v) => s + v, 0)); return `<tr class="${bold ? "tot" : ""}"><td class="c0">${esc(nm)}</td>${a.vals.map((v, i) => `<td class="${M.days[i] === td ? "td" : ""}${a.has[i] ? "" : " na"}">${a.has[i] ? fmtN(v) : "–"}</td>`).join("")}<td class="sm">${fmtN(sum)}</td></tr>`; };
+      g.areas.forEach(a => rows += line(a.nm, a)); rows += line("Total", g.tot, true);
+    });
+  } else {
+    TORD.forEach(t => {
+      const list = M.rows.filter(r => r.type === t); if (!list.length) return; const open = isOpen("m" + t);
+      rows += `<tr class="mg" data-g="m${t}"><td class="c0"><span class="gi ${open ? "" : "shut"}">${ic("cd", "s")}</span>${t}</td><td colspan="${M.nd + (use ? 1 : 0)}"></td></tr>`;
+      if (!open) return;
+      list.forEach(r => {
+        let prevV = null, sum = 0, n = 0;
+        const cells = M.days.map((d, i) => {
+          const v = M.rd(r, d), u = M.use(r, i); let cls = d === td ? "td" : "", txt;
+          if (use) { txt = fmtN(u); if (u != null) { sum += u; n++; if (u < 0) cls += " neg"; } else cls += " na"; }
+          else { txt = fmtN(v); if (v == null) cls += " na"; else { if (prevV != null && v < prevV) cls += " neg"; prevV = v; } }
+          return `<td class="${cls}">${txt}</td>`;
+        }).join("");
+        rows += `<tr><td class="c0">${esc(String(r.name).replace(/\s+/g, " "))}</td>${cells}${use ? `<td class="sm">${n ? fmtN(r3(sum)) : "–"}</td>` : ""}</tr>`;
+      });
+    });
+  }
+  const filled = M.rows.filter(r => Object.keys(r.v).length).length;
+  $("#mbody").innerHTML = `<div class="mtool">${dept ? "" : `<div class="smode sm2"><button data-s="read" class="${!use ? "on" : ""}">เลขมิเตอร์</button><button data-s="use" class="${use ? "on" : ""}">ใช้ไป</button></div>`}<span class="mcnt">${filled}/${M.rows.length} มิเตอร์มีค่า</span><button class="btn sm" id="xm">${ic("dl", "s")}Export Excel</button></div>
+  <div class="mgrid"><table class="mt"><thead><tr>${hd}</tr></thead><tbody>${rows}</tbody></table></div><div class="mnote">${dept || use ? "ใช้ไปของวัน = เลขวันถัดไป − เลขวันนั้น (เหมือนไฟล์ 每日消耗)" : "แดง = ค่าลดลงจากวันก่อน ตรวจกับรูป"}</div>`;
+  document.querySelectorAll(".sm2 button").forEach(b => b.onclick = () => { monthShow = b.dataset.s; ls.set("mshow", monthShow); paintMonth(); });
+  document.querySelectorAll("tr.mg[data-g]").forEach(b => b.onclick = () => { sumOpen[b.dataset.g] = !isOpen(b.dataset.g); ls.set("msumopen", JSON.stringify(sumOpen)); paintMonth(); });
+  $("#xm").onclick = () => { if (!filled) return toast("ยังไม่มีค่าให้ส่งออก", 1); try { exportMonth(M); } catch (e) { toast("ส่งออกไม่ได้: " + e.message, 1); } };
+  const cur = document.querySelector("th.td"); if (cur) { const g = document.querySelector(".mgrid"); g.scrollLeft = Math.max(0, cur.offsetLeft - g.clientWidth / 2); }
+}
+function exportMonth(M) {
+  const X = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const col = n => { let s = ""; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
+  const ser = d => Math.round((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 864e5);
+  const S = (ref, v, st) => `<c r="${ref}" t="inlineStr"${st ? ` s="${st}"` : ""}><is><t xml:space="preserve">${X(v)}</t></is></c>`;
+  const N = (ref, v, st) => `<c r="${ref}"${st ? ` s="${st}"` : ""}><v>${v}</v></c>`;
+  const F = (ref, f, v, st, arr) => { const ft = `<f${arr ? ` t="array" ref="${ref}"` : ""}>${X(f)}</f>`, a = st ? ` s="${st}"` : ""; return typeof v === "number" ? `<c r="${ref}"${a}>${ft}<v>${v}</v></c>` : `<c r="${ref}"${a} t="str">${ft}<v>${X(v || "")}</v></c>`; };
+  const row = (r, cells) => `<row r="${r}">${cells.join("")}</row>`;
+  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', HD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const view = (x, y, tl) => `<sheetViews><sheetView workbookViewId="0"><pane${x ? ` xSplit="${x}"` : ""} ySplit="${y}" topLeftCell="${tl}" activePane="${x ? "bottomRight" : "bottomLeft"}" state="frozen"/></sheetView></sheetViews>`;
+  const cols = a => "<cols>" + a.map(([mn, mx, w]) => `<col min="${mn}" max="${mx}" width="${w}" customWidth="1"/>`).join("") + "</cols>";
+  const mo = Number(M.j.month.slice(5)), T1 = `Table ${mo}`, T1q = `'${T1}'`, D2 = "每日消耗", D3 = "部门汇总", nd = M.nd, R = M.rows.length;
+  const typ = t => t === "Gas" ? "GAS" : t;
+  // ชีท 1: เลขมิเตอร์สะสม
+  let s1 = [row(1, [S("A1", "损耗物", 1), S("B1", "编号", 1)].concat(M.dates.map((d, i) => N(col(3 + i) + "1", ser(d), 2))))];
+  M.rows.forEach((r, k) => s1.push(row(k + 2, [S("A" + (k + 2), typ(r.type)), S("B" + (k + 2), r.name)].concat(M.dates.map((d, i) => { const v = M.rd(r, d); return v == null ? "" : N(col(3 + i) + (k + 2), v); })))));
+  const sh1 = `${HD}<worksheet ${NS}>${view(2, 1, "C2")}${cols([[1, 1, 13], [2, 2, 40], [3, 3 + nd, 13.8]])}<sheetData>${s1.join("")}</sheetData></worksheet>`;
+  // ชีท 2: ใช้ไปรายวัน (สูตร)
+  let s2 = [row(1, [S("A1", "损耗物", 1), S("B1", "编号", 1)].concat(M.days.map((d, i) => F(col(3 + i) + "1", `${T1q}!${col(3 + i)}1`, ser(d), 2))))];
+  M.rows.forEach((r, k) => { const rr = k + 2; s2.push(row(rr, [S("A" + rr, typ(r.type)), S("B" + rr, r.name)].concat(M.days.map((d, i) => { const a = `${T1q}!${col(3 + i)}${rr}`, b = `${T1q}!${col(4 + i)}${rr}`, u = M.use(r, i); return F(col(3 + i) + rr, `IF(OR(${a}="",${b}=""),"",${b}-${a})`, u == null ? "" : u); })))); });
+  const sh2 = `${HD}<worksheet ${NS}>${view(2, 1, "C2")}${cols([[1, 1, 13], [2, 2, 42], [3, 2 + nd, 12.5]])}<sheetData>${s2.join("")}</sheetData></worksheet>`;
+  // ชีท 3: สรุปหน่วยงาน
+  const rowOf = id => M.rows.findIndex(r => r.id === id) + 2;
+  let s3 = [row(1, [S("A1", "水、电、气日消耗汇总表", 3)]), row(2, [S("A2", "             日期\n区域", 4)].concat(M.days.map((d, i) => F(col(13 + i) + "2", `${D2}!${col(3 + i)}1`, ser(d), 2))))];
+  let rr = 3; const totals = {};
+  M.depts.forEach(g => {
+    s3.push(row(rr++, [S("A" + (rr - 1), UNITS[g.t], 5)])); const first = rr;
+    g.areas.forEach(a => {
+      const names = a.ids.map(id => M.byId[id] && M.byId[id].name).filter(Boolean);
+      s3.push(row(rr, [S("A" + rr, a.nm)].concat(names.map((n, k) => S(col(2 + k) + rr, n)), M.days.map((d, i) => {
+        const c = col(3 + i), inner = `SUM(SUMIF(${D2}!$B:$B,${D3}!$B${rr}:$L${rr},${D2}!${c}:${c}))`, v = a.vals[i];
+        return g.t === "Water" ? F(col(13 + i) + rr, `IF(${inner}=0,"",${inner})`, v === 0 ? "" : v, 0, true) : F(col(13 + i) + rr, inner, v, 0, true);
+      })))); rr++;
+    });
+    const last = rr - 1;
+    s3.push(row(rr, [S("A" + rr, "Total", 5)].concat(M.days.map((d, i) => {
+      const c = col(3 + i), ref = col(13 + i) + rr, v = g.tot.vals[i];
+      return g.t === "Water" ? F(ref, `IF(${D2}!${c}${rowOf("Water01")}=0,"",${D2}!${c}${rowOf("Water01")})`, v === 0 ? "" : v) : F(ref, `SUM(${col(13 + i)}${first}:${col(13 + i)}${last})`, v);
+    })))); rr++;
+  });
+  const sh3 = `${HD}<worksheet ${NS}>${view(1, 2, "B3")}${cols([[1, 1, 20], [2, 12, 30], [13, 12 + nd, 12.5]])}<sheetData>${s3.join("")}</sheetData></worksheet>`;
+  const files = [
+    { name: "[Content_Types].xml", data: `${HD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${[1, 2, 3].map(i => `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
+    { name: "_rels/.rels", data: `${HD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: "xl/workbook.xml", data: `${HD}<workbook ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${X(T1)}" sheetId="1" r:id="rId1"/><sheet name="${D2}" sheetId="2" r:id="rId2"/><sheet name="${D3}" sheetId="3" r:id="rId3"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` },
+    { name: "xl/_rels/workbook.xml.rels", data: `${HD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${[1, 2, 3].map(i => `<Relationship Id="rId${i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i}.xml"/>`).join("")}<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { name: "xl/styles.xml", data: `${HD}<styleSheet ${NS}><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="14" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs></styleSheet>` },
+    { name: "xl/worksheets/sheet1.xml", data: sh1 }, { name: "xl/worksheets/sheet2.xml", data: sh2 }, { name: "xl/worksheets/sheet3.xml", data: sh3 }
+  ];
+  const mn = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][mo - 1];
+  const url = URL.createObjectURL(zipStore(files)), el = document.createElement("a");
+  el.href = url; el.download = `Meter ${mn} ${M.j.month.slice(0, 4)}.xlsx`; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast("ส่งออก Excel แล้ว 3 ชีท");
 }
 let sumOpen = {}; try { sumOpen = JSON.parse(ls.get("msumopen") || "{}"); } catch (e) {}
 const isOpen = t => sumOpen[t] !== false;
@@ -319,7 +450,7 @@ function wire(it) {
 let admUsers = null;
 async function adminView() {
   $("#barbox").innerHTML = ""; if (!admUsers) $("#body").innerHTML = '<div class="empty">กำลังโหลด…</div>';
-  try { admUsers = (await api("users")).users; } catch (e) { if (tab === "adm") $("#body").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; return; }
+  try { admUsers = (await api("users")).users.map(u => Object.assign(u, { user: String(u.user) })); } catch (e) { if (tab === "adm") $("#body").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; return; }
   if (tab !== "adm") return; paintAdm();
 }
 function paintAdm() {
@@ -336,7 +467,7 @@ function paintAdm() {
   document.querySelectorAll("button.urow2").forEach(b => b.onclick = () => sheet("edit", b.dataset.u));
 }
 function sheet(kind, code) {
-  const u = admUsers.find(x => x.user === code), self = u && u.user === me.user, el = $("#sheet");
+  const u = admUsers.find(x => x.user === code), self = u && u.user === String(me.user), el = $("#sheet");
   const close = () => { el.innerHTML = ""; };
   const act = async (fn, msg) => { try { await fn(); close(); await adminView(); toast(msg); } catch (e) { $("#se").textContent = e.message; } };
   if (kind === "add") {
