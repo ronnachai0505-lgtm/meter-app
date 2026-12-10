@@ -111,7 +111,7 @@ function schedule() { clearTimeout(pollT); if (!me) return; if (items.some(i => 
 function render() {
   if (!tok || !me) return loginView("in");
   const tb = [["home", "home", "เมนู"], ["send", "camera", "ส่งรูป"], ["sum", "sheet", "สรุป"]].concat(me.role === "admin" ? [["adm", "users", "ผู้ใช้"]] : []);
-  $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo">${ic("gauge")}</span>จดมิเตอร์</div><div class="rt2">${langBtn()}${themeBtn()}<button class="iconbtn" id="acct" aria-label="บัญชีของฉัน"><span class="av">${esc((me.name || me.user || "?").charAt(0).toUpperCase())}</span><span class="an">${esc(me.name)}</span>${ic("cd", "s")}</button></div></div>
+  $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo">${ic("gauge")}</span>จดมิเตอร์</div><div class="rt2"><button class="iconbtn" id="acct" aria-label="บัญชีของฉัน"><span class="av">${esc((me.name || me.user || "?").charAt(0).toUpperCase())}</span><span class="an">${esc(me.name)}</span>${ic("cd", "s")}</button></div></div>
   <div class="view" id="body"></div><div id="barbox"></div>
   <nav class="tabs">${tb.map(([k, i, l]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${ic(i)}${l}</button>`).join("")}</nav>`;
   wireTheme();
@@ -492,25 +492,38 @@ function wire(it) {
 function openAcct() {
   if ($("#acctbg")) return;
   const el = document.createElement("div"); el.id = "acctbg"; el.className = "sheet-bg";
-  el.innerHTML = `<div class="sheet"><div class="ah"><span class="avatar big">${esc((me.name || me.user || "?").charAt(0).toUpperCase())}</span><div><h3>${esc(me.name)}</h3><div class="sub" style="color:var(--mute)">${esc(me.user)} · ${me.role === "admin" ? "ผู้ดูแล" : "พนักงาน"}</div></div></div>
-  <div class="sec-t" style="margin:16px 2px 0"><span>เปลี่ยนรหัสผ่าน</span></div>
-  <label class="f">รหัสผ่านปัจจุบัน</label><input class="in" id="op" type="password" autocomplete="current-password">
-  <label class="f">รหัสผ่านใหม่</label><input class="in" id="n1" type="password" autocomplete="new-password" placeholder="อย่างน้อย 6 ตัว">
-  <label class="f">ยืนยันรหัสผ่านใหม่</label><input class="in" id="n2" type="password" autocomplete="new-password">
-  <div class="err" id="ae"></div><button class="btn" id="apw">เปลี่ยนรหัสผ่าน</button>
+  const ini = esc((me.name || me.user || "?").charAt(0).toUpperCase()), adm = me.role === "admin";
+  el.innerHTML = `<div class="sheet"><div class="grab"></div><div class="ah"><span class="avatar big">${ini}</span><div><h3>${esc(me.name)}</h3><div class="sub" style="color:var(--mute)">${esc(me.user)} · ${adm ? "ผู้ดูแล" : "พนักงาน"}</div></div></div>
+  <div class="sec-t" style="margin:18px 2px 6px"><span>ธีม</span></div>
+  <div class="seg" id="sgt">${THEMES.map(t => `<button data-v="${t}" class="${theme === t ? "on" : ""}">${TN[t]}</button>`).join("")}</div>
+  <div class="sec-t" style="margin:16px 2px 6px"><span>ภาษา</span></div>
+  <div class="seg wrap" id="sgl" translate="no">${I18N.LANGS.map(l => `<button data-v="${l.id}" class="${I18N.lang === l.id ? "on" : ""}">${l.name}</button>`).join("")}</div>
+  <div class="sec-t" style="margin:16px 2px 6px"><span>ความปลอดภัย</span></div>
+  <div class="brow wrapb"><button class="btn sm sec2" id="tpw">${ic("users", "s")}เปลี่ยนรหัสผ่าน</button>${adm ? `<button class="btn sm sec2" id="tum">${ic("users", "s")}จัดการผู้ใช้</button>` : ""}</div>
+  <div id="pwf" hidden>
+    <label class="f">รหัสผ่านปัจจุบัน</label><input class="in" id="op" type="password" autocomplete="current-password">
+    <label class="f">รหัสผ่านใหม่</label><input class="in" id="n1" type="password" autocomplete="new-password" placeholder="อย่างน้อย 6 ตัว">
+    <label class="f">ยืนยันรหัสผ่านใหม่</label><input class="in" id="n2" type="password" autocomplete="new-password">
+    <div class="err" id="ae"></div><button class="btn" id="apw">เปลี่ยนรหัสผ่าน</button>
+  </div>
   <div class="hint2">ล็อกอินจะรีเซ็ตทุกวันเวลา 06:00 น. ต้องเข้าสู่ระบบใหม่</div>
-  <div class="brow" style="margin-top:12px"><button class="btn sec" id="ac">ปิด</button><button class="btn out" id="alo">${ic("out")}ออกจากระบบ</button></div></div>`;
+  <button class="btn out" id="alo" style="margin-top:14px">${ic("out")}ออกจากระบบ</button>
+  <button class="btn sec" id="ac" style="margin-top:8px">ปิด</button></div>`;
   document.body.appendChild(el);
   const close = () => el.remove(), err = (t, g) => { const e = $("#ae"); e.textContent = t; e.className = "err" + (g ? " good" : ""); };
   el.onclick = e => { if (e.target === el) close(); };
   $("#ac").onclick = close;
+  $("#sgt").onclick = e => { const b = e.target.closest("button"); if (!b) return; theme = b.dataset.v; ls.set("mtheme", theme === "auto" ? "" : theme); applyTheme(); $("#sgt").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); };
+  $("#sgl").onclick = e => { const b = e.target.closest("button"); if (!b) return; I18N.set(b.dataset.v); $("#sgl").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); };
+  $("#tpw").onclick = () => { const f = $("#pwf"); f.hidden = !f.hidden; if (!f.hidden) $("#op").focus(); };
+  if ($("#tum")) $("#tum").onclick = () => { close(); tab = "adm"; render(); };
   $("#alo").onclick = () => { if (confirm("ออกจากระบบ?")) { close(); logout(); } };
   $("#apw").onclick = async () => {
     const o = $("#op").value, a = $("#n1").value, b = $("#n2").value; err("");
     if (a.length < 6) return err("รหัสผ่านอย่างน้อย 6 ตัว");
     if (a !== b) return err("รหัสผ่านใหม่ไม่ตรงกัน");
     const btn = $("#apw"); btn.disabled = true;
-    try { await api("changePw", { oldPass: o, newPass: a }); err("เปลี่ยนรหัสผ่านแล้ว", true); $("#op").value = $("#n1").value = $("#n2").value = ""; setTimeout(close, 1200); }
+    try { await api("changePw", { oldPass: o, newPass: a }); err("เปลี่ยนรหัสผ่านแล้ว", true); $("#op").value = $("#n1").value = $("#n2").value = ""; setTimeout(() => { const f = $("#pwf"); if (f) f.hidden = true; }, 1200); }
     catch (e) { err(e.message); }
     btn.disabled = false;
   };
