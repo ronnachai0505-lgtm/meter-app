@@ -58,7 +58,9 @@ async function start() {
   try { last = (await api("last")).last; } catch (e) {}
   await refresh(); render();
 }
-async function refresh() { items = (await api("list")).items; schedule(); }
+const nd = d => /^\d{4}-\d\d-\d\d$/.test(d) ? d : (isNaN(new Date(d)) ? today() : new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" }));
+let flt = "todo";
+async function refresh() { const old = {}; items.forEach(i => old[i.id] = i); items = (await api("list")).items.map(i => { i.date = nd(i.date); const o = old[i.id]; if (o && i.status === "done") { i.pick = o.pick; i.val = o.val; i.tick = o.tick; i.dup = o.dup; } return i; }); schedule(); }
 function schedule() { clearTimeout(pollT); if (!me) return; if (items.some(i => i.status === "waiting" || i.status === "reading")) pollT = setTimeout(async () => { try { await refresh(); if (tab === "send") paintItems(); } catch (e) {} }, 5000); }
 
 /* ---------- เฟรมหลัก ---------- */
@@ -78,7 +80,7 @@ function sendView() {
   <div class="up" id="drop">${ic("up", "big")}<b>ถ่ายรูป / เลือกรูปมิเตอร์</b><div class="hint">เลือกได้หลายรูปพร้อมกัน หรือลากมาวางที่นี่</div>
   <input type="file" id="f" accept="image/&#42;" multiple hidden><button class="btn sm" id="pick" style="margin:0 auto">${ic("camera", "s")}เลือกรูป</button></div>
   <div class="err" id="ue"></div><div class="hint" id="prog" style="color:var(--mute);font-size:.85rem"></div></div>
-  <div class="sec-t"><span>รูปของฉัน</span></div><div id="list"></div>`;
+  <div class="flt" id="flt"></div><div id="list"></div>`;
   $("#pick").onclick = () => $("#f").click(); $("#f").onchange = e => upload([...e.target.files]);
   const d = $("#drop"); d.ondragover = e => { e.preventDefault(); d.classList.add("on"); }; d.ondragleave = () => d.classList.remove("on");
   d.ondrop = e => { e.preventDefault(); d.classList.remove("on"); upload([...e.dataTransfer.files]); };
@@ -124,30 +126,34 @@ function evalItem(it) {
   return { html, can: !!mid && !bad && (!needTick || !!it.tick) };
 }
 function card(it) {
-  const r = it.result || {}, sv = it.saved || (it.status === "saved" ? { meter: r.label || guess(it), value: it.val, date: it.date } : null);
-  const head = `<div class="it"><img class="th" data-img="${it.id}" src="${img[it.id] || ""}" alt="">
-  <div class="mt"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="st ${it.status}">${SN[it.status] || it.status}</span><span class="fn">${esc(it.date)}${me.role === "admin" ? " · " + esc(it.user) : ""}</span></div>
-  <div class="fn">${esc(it.file)}</div>`;
+  const r = it.result || {};
+  const th = `<img class="th" data-img="${it.id}" src="${img[it.id] || ""}" alt="">`;
+  const meta = `<span class="st ${it.status}">${SN[it.status] || it.status}</span><span class="fn">${esc(it.file)}${me.role === "admin" ? " · " + esc(it.user) : ""}</span>`;
+  const rmb = `<button class="x rm" title="ลบรูป">${ic("trash", "s")}</button>`;
   if (it.status === "saved") {
-    const m = sv && mById(sv.meter);
-    return `<div class="card" data-id="${it.id}">${head}<div class="saved-row" style="margin-top:6px"><span>${ic("check", "s")} ${esc(sv && sv.meter || "")} ${m ? "· " + esc(m.name) : ""}</span><b>${esc(sv && sv.value != null ? sv.value : "")}</b></div></div></div></div>`;
+    const sv = it.saved || { meter: r.label || "", value: it.val }, m = mById(sv.meter);
+    return `<div class="card r sv" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}</div><div class="saved-row"><span>${ic("check", "s")} ${esc(sv.meter)}${m ? " · " + esc(m.name) : ""}</span><b>${esc(sv.value != null ? sv.value : "")}</b></div></div></div>`;
   }
   if (it.status === "done") {
     const x = evalItem(it), mid = guess(it);
-    return `<div class="card" data-id="${it.id}">${head}</div></div>
-    <select class="in m">${'<option value="">— เลือกมิเตอร์ —</option>' + ["Electricity", "Water", "GAS"].map(t => `<optgroup label="${t}">` + METERS.filter(m => m.type === t).map(m => `<option value="${m.id}"${m.id === mid ? " selected" : ""}>${m.id} · ${esc(m.name)}</option>`).join("") + "</optgroup>").join("")}</select>
-    <div class="row2"><input class="in v" inputmode="decimal" value="${esc(valOf(it))}" placeholder="เลขมิเตอร์" style="flex:1.3"><input class="in d" type="date" value="${esc(it.date)}"></div>
-    <div class="raw">อ่านได้: ${esc(r.suggest_text || r.text || "—")}${r.how ? " · วิธี: " + esc(r.how) : ""}</div>
-    <div class="ca">${x.html}</div>
-    <div class="acts"><button class="btn sec sm rm">${ic("trash", "s")}ลบรูป</button></div></div>`;
+    return `<div class="card r" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}${rmb}</div>
+    <div class="ctl"><select class="in m">${'<option value="">— เลือกมิเตอร์ —</option>' + ["Electricity", "Water", "GAS"].map(t => `<optgroup label="${t}">` + METERS.filter(m => m.type === t).map(m => `<option value="${m.id}"${m.id === mid ? " selected" : ""}>${m.id} · ${esc(m.name)}</option>`).join("") + "</optgroup>").join("")}</select>
+    <input class="in v" inputmode="decimal" value="${esc(valOf(it))}" placeholder="เลขมิเตอร์"></div>
+    <div class="raw">อ่านได้: ${esc(r.suggest_text || r.text || "—")}${r.how ? " · " + esc(r.how) : ""}</div>
+    <div class="ca">${x.html}</div></div></div>`;
   }
-  return `<div class="card" data-id="${it.id}">${head}${it.status === "error" ? `<div class="msg bad">${esc(r.error || "")}</div>` : ""}</div></div>
-  <div class="acts"><button class="btn sec sm rm">${ic("trash", "s")}ลบรูป</button></div></div>`;
+  return `<div class="card r" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}${rmb}</div>${it.status === "error" ? `<div class="msg bad">${esc(r.error || "")}</div>` : ""}</div></div>`;
 }
+const FL = { todo: i => i.status !== "saved", saved: i => i.status === "saved", all: () => true };
 function paintItems() {
   const L = $("#list"); if (!L) return;
-  L.innerHTML = items.length ? items.map(card).join("") : '<div class="empty">ยังไม่มีรูป</div>';
-  items.forEach(wire); paintHero(); paintBar();
+  const cnt = k => items.filter(FL[k]).length;
+  const ord = { done: 0, error: 1, reading: 2, waiting: 3, saved: 4 };
+  const list = items.filter(FL[flt]).sort((a, b) => (ord[a.status] - ord[b.status]) || (guess(a) > guess(b) ? 1 : -1));
+  $("#flt").innerHTML = [["todo", "ยังไม่บันทึก"], ["saved", "บันทึกแล้ว"], ["all", "ทั้งหมด"]].map(([k, t]) => `<button class="${flt === k ? "on" : ""}" data-k="${k}">${t} ${cnt(k)}</button>`).join("");
+  document.querySelectorAll("#flt button").forEach(b => b.onclick = () => { flt = b.dataset.k; paintItems(); });
+  L.innerHTML = list.length ? list.map(card).join("") : '<div class="empty">ไม่มีรายการ</div>';
+  list.forEach(wire); paintHero(); paintBar();
 }
 function paintHero() {
   const H = $("#hero"); if (!H) return;
@@ -175,9 +181,9 @@ function wire(it) {
   const doRm = async () => { if (!confirm("ลบรูปนี้?")) return; try { await api("remove", { id: it.id }); await refresh(); paintItems(); } catch (e) { toast(e.message, 1); } };
   const rm = c.querySelector(".rm"); if (rm) rm.onclick = doRm;
   if (it.status !== "done") return;
-  const m = c.querySelector(".m"), v = c.querySelector(".v"), d = c.querySelector(".d"), ca = c.querySelector(".ca");
-  const redo = () => { it.pick = m.value; it.val = v.value; it.date = d.value; it.dup = ""; const x = evalItem(it); ca.innerHTML = x.html; const tk = ca.querySelector(".tk"); if (tk) tk.onchange = () => { it.tick = tk.checked; paintBar(); }; paintBar(); };
-  m.onchange = () => { it.tick = false; redo(); }; v.oninput = () => { it.tick = false; redo(); }; d.onchange = () => { it.date = d.value; };
+  const m = c.querySelector(".m"), v = c.querySelector(".v"), ca = c.querySelector(".ca");
+  const redo = () => { it.pick = m.value; it.val = v.value; it.dup = ""; const x = evalItem(it); ca.innerHTML = x.html; const tk = ca.querySelector(".tk"); if (tk) tk.onchange = () => { it.tick = tk.checked; paintBar(); }; paintBar(); };
+  m.onchange = () => { it.tick = false; redo(); }; v.oninput = () => { it.tick = false; redo(); };
   const tk = ca.querySelector(".tk"); if (tk) tk.onchange = () => { it.tick = tk.checked; paintBar(); };
 }
 async function saveAll() {
