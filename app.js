@@ -37,7 +37,7 @@ function logout() { tok = ""; ls.del("mtok"); ls.del("msnap"); me = null; clearT
 function loginView(mode) {
   $("#app").innerHTML = `<div class="login"><div class="logo">${ic("gauge")}</div>
   <h1>แอป<b>จดมิเตอร์</b></h1><svg class="wave" viewBox="0 0 150 12"><path d="M2 6 Q 14 -2 26 6 T 50 6 T 74 6 T 98 6 T 122 6 T 148 6"/></svg>
-  <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"} · เวอร์ชัน 7</div>
+  <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"} · เวอร์ชัน 9</div>
   <div class="lcard">
   <label class="f">รหัสพนักงาน</label><input class="in" id="u" autocapitalize="characters" autocomplete="username" placeholder="เช่น CH-1232">
   ${mode === "up" ? '<label class="f">ชื่อที่แสดง</label><input class="in" id="n" placeholder="ชื่อ-สกุล (แสดงในรายการ)">' : ""}
@@ -85,7 +85,7 @@ function render() {
 function homeView() {
   $("#barbox").innerHTML = "";
   const w = items.filter(i => i.status === "waiting" || i.status === "reading").length, ck = items.filter(i => i.status === "done").length;
-  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์ · เวอร์ชัน 7</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
+  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์ · เวอร์ชัน 9</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
   <button class="card modcard" data-go="send"><span class="qi">${ic("camera")}</span><div><b>ส่งรูปมิเตอร์</b><small>ถ่าย/เลือกรูป ตัวอ่านกรอกเลขให้ แล้วตรวจและบันทึกลงชีท</small></div>${ic("cr")}</button>
   <button class="card modcard" data-go="sum"><span class="qi">${ic("sheet")}</span><div><b>สรุปเลขมิเตอร์</b><small>ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom</small></div>${ic("cr")}</button>
   ${me.role === "admin" ? `<button class="card modcard" data-go="adm"><span class="qi">${ic("users")}</span><div><b>จัดการผู้ใช้</b><small>อนุมัติรหัสพนักงานที่สมัครใหม่</small></div>${ic("cr")}</button>` : ""}`;
@@ -258,12 +258,48 @@ function wire(it) {
 }
 
 /* ---------- ผู้ดูแล ---------- */
+let admUsers = null;
 async function adminView() {
-  $("#barbox").innerHTML = ""; $("#body").innerHTML = '<div class="empty">กำลังโหลด…</div>';
-  let users; try { users = (await api("users")).users; } catch (e) { $("#body").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; return; }
-  $("#body").innerHTML = '<div class="sec-t"><span>ผู้ใช้งาน</span></div>' + users.map(u => `<div class="card"><div class="urow"><div><b>${esc(u.user)}</b> · ${esc(u.name)}<div class="sub">${esc(u.role)} · ${esc(u.status)} · ${esc(u.created)}</div></div>
-  <div>${u.status !== "active" ? `<button class="btn sm" data-a="active" data-u="${esc(u.user)}">อนุมัติ</button>` : ""}${u.status === "active" && u.user !== me.user ? `<button class="btn sec sm" data-a="disabled" data-u="${esc(u.user)}">ปิดบัญชี</button>` : ""}</div></div></div>`).join("");
-  document.querySelectorAll("[data-a]").forEach(b => b.onclick = async () => { try { await api("setUser", { target: b.dataset.u, status: b.dataset.a }); adminView(); } catch (e) { toast(e.message, 1); } });
+  $("#barbox").innerHTML = ""; if (!admUsers) $("#body").innerHTML = '<div class="empty">กำลังโหลด…</div>';
+  try { admUsers = (await api("users")).users; } catch (e) { if (tab === "adm") $("#body").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; return; }
+  if (tab !== "adm") return; paintAdm();
+}
+function paintAdm() {
+  const U = admUsers, pend = U.filter(u => u.status === "pending"), rest = U.filter(u => u.status !== "pending");
+  const urow = u => `<button class="urow2" data-u="${esc(u.user)}"><span class="avatar">${esc((u.name || u.user).charAt(0).toUpperCase())}</span><div class="un"><b>${esc(u.name)}</b><small>${esc(u.user)} · ${u.role === "admin" ? "ผู้ดูแล" : "พนักงาน"}${u.status === "disabled" ? " · ปิดบัญชี" : ""}</small></div>${ic("cr")}</button>`;
+  $("#body").innerHTML = `<div class="sec-t"><span>ผู้ใช้งาน</span><button class="btn sm" id="addu">${ic("users", "s")}เพิ่มผู้ใช้</button></div>
+  ${pend.length ? `<div class="card"><div class="sec-t" style="margin:0 0 6px"><span>รออนุมัติ (${pend.length})</span></div>${pend.map(u => `<div class="urow"><div class="un"><b>${esc(u.name)}</b><small>${esc(u.user)}</small></div><div class="ub"><button class="btn sm" data-a="ok" data-u="${esc(u.user)}">อนุมัติ</button><button class="btn sec sm" data-a="del" data-u="${esc(u.user)}">ปฏิเสธ</button></div></div>`).join("")}</div>` : ""}
+  <div class="card" style="padding:4px 10px">${rest.length ? rest.map(urow).join("") : '<div class="empty">ยังไม่มีผู้ใช้</div>'}</div><div id="sheet"></div>`;
+  $("#addu").onclick = () => sheet("add");
+  document.querySelectorAll("button[data-a]").forEach(b => b.onclick = async () => {
+    const u = b.dataset.u; if (b.dataset.a === "del" && !confirm("ปฏิเสธและลบ " + u + " ?")) return;
+    b.disabled = true; try { await (b.dataset.a === "ok" ? api("setUser", { target: u, status: "active" }) : api("delUser", { target: u })); await adminView(); toast(b.dataset.a === "ok" ? "อนุมัติแล้ว" : "ลบแล้ว"); } catch (e) { toast(e.message, 1); b.disabled = false; }
+  });
+  document.querySelectorAll("button.urow2").forEach(b => b.onclick = () => sheet("edit", b.dataset.u));
+}
+function sheet(kind, code) {
+  const u = admUsers.find(x => x.user === code), self = u && u.user === me.user, el = $("#sheet");
+  const close = () => { el.innerHTML = ""; };
+  const act = async (fn, msg) => { try { await fn(); close(); await adminView(); toast(msg); } catch (e) { $("#se").textContent = e.message; } };
+  if (kind === "add") {
+    el.innerHTML = `<div class="sheet-bg"><div class="sheet"><h3>เพิ่มผู้ใช้</h3>
+    <label class="f">รหัสพนักงาน</label><input class="in" id="nu" placeholder="เช่น CH-1232" autocapitalize="characters">
+    <label class="f">ชื่อที่แสดง</label><input class="in" id="nn" placeholder="ชื่อ-สกุล">
+    <label class="f">รหัสผ่านเริ่มต้น (อย่างน้อย 6 ตัว)</label><input class="in" id="np" type="text" autocomplete="off">
+    <label class="chk"><input type="checkbox" id="nr">ให้สิทธิ์ผู้ดูแล</label>
+    <div class="err" id="se"></div><div class="brow"><button class="btn sec" id="c">ยกเลิก</button><button class="btn" id="s">เพิ่ม</button></div></div></div>`;
+    $("#c").onclick = close; $("#s").onclick = () => act(() => api("addUser", { user: $("#nu").value, name: $("#nn").value, pass: $("#np").value, role: $("#nr").checked ? "admin" : "user" }), "เพิ่มผู้ใช้แล้ว");
+    return;
+  }
+  el.innerHTML = `<div class="sheet-bg"><div class="sheet"><h3>${esc(u.name)}</h3><div class="sub" style="color:var(--mute);margin-bottom:8px">${esc(u.user)} · ${u.role === "admin" ? "ผู้ดูแล" : "พนักงาน"} · ${u.status === "active" ? "ใช้งานอยู่" : "ปิดบัญชี"}</div>
+  ${self ? '<div class="msg warn">นี่คือบัญชีของคุณ เปลี่ยนสิทธิ์/ปิด/ลบตัวเองไม่ได้</div>' : `<button class="btn sec" id="r" style="margin-bottom:8px">${u.role === "admin" ? "เปลี่ยนเป็นพนักงาน" : "ให้สิทธิ์ผู้ดูแล"}</button><button class="btn sec" id="d" style="margin-bottom:8px">${u.status === "active" ? "ปิดบัญชี" : "เปิดบัญชี"}</button>`}
+  <button class="btn sec" id="p" style="margin-bottom:8px">ตั้งรหัสผ่านใหม่</button>${self ? "" : '<button class="btn" id="x" style="background:var(--bad);margin-bottom:8px">ลบผู้ใช้</button>'}
+  <div class="err" id="se"></div><button class="btn sec" id="c">ปิด</button></div></div>`;
+  $("#c").onclick = close;
+  if ($("#r")) $("#r").onclick = () => act(() => api("setUser", { target: u.user, role: u.role === "admin" ? "user" : "admin" }), "เปลี่ยนสิทธิ์แล้ว");
+  if ($("#d")) $("#d").onclick = () => act(() => api("setUser", { target: u.user, status: u.status === "active" ? "disabled" : "active" }), "บันทึกแล้ว");
+  if ($("#x")) $("#x").onclick = () => { if (confirm("ลบ " + u.user + " ถาวร? (รูปและค่าที่เคยบันทึกยังอยู่)")) act(() => api("delUser", { target: u.user }), "ลบแล้ว"); };
+  $("#p").onclick = () => { const pw = prompt("รหัสผ่านใหม่ของ " + u.user + " (อย่างน้อย 6 ตัว)"); if (pw) act(() => api("resetPw", { target: u.user, pass: pw }), "ตั้งรหัสผ่านใหม่แล้ว"); };
 }
 
 (async () => { if (tok) { try { await start(); } catch (e) { render(); } } else render(); })();
