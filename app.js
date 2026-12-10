@@ -19,6 +19,7 @@ const IC = {
   moon: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
   mon: '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
   dl: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
   cd: '<path d="m6 9 6 6 6-6"/>',
@@ -35,9 +36,20 @@ function applyTheme() {
 }
 setInterval(() => { if (theme === "auto") applyTheme(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && theme === "auto") applyTheme(); });
-const langBtn = () => `<button class="tbtn lbtn" id="lng" title="Language" aria-label="Language">${I18N.label()}</button>`;
+const langBtn = () => `<button class="tbtn" id="lng" title="Language" aria-label="Language" aria-haspopup="true">${ic("globe")}</button>`;
 const themeBtn = () => `<button class="tbtn" id="thm" title="ธีม: ${TN[theme]}">${ic(TI[theme])}</button>`;
-function wireTheme() { const lg = $("#lng"); if (lg) lg.onclick = () => { I18N.cycle(); lg.textContent = I18N.label(); }; const b = $("#thm"); if (b) b.onclick = () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % 3]; ls.set("mtheme", theme === "auto" ? "" : theme); applyTheme(); toast("ธีม: " + TN[theme]); const n = $("#thm"); if (n) { n.outerHTML = themeBtn(); wireTheme(); } }; }
+function closeLm() { const m = $("#lm"); if (m) m.remove(); }
+function openLm(btn) {
+  if ($("#lm")) { closeLm(); return; }
+  const r = btn.getBoundingClientRect(), m = document.createElement("div"); m.id = "lm"; m.setAttribute("translate", "no");
+  m.style.top = (r.bottom + 8) + "px"; m.style.right = Math.max(10, innerWidth - r.right) + "px";
+  m.innerHTML = I18N.LANGS.map(l => `<button data-l="${l.id}" class="${l.id === I18N.lang ? "on" : ""}"><span>${l.name}</span>${l.id === I18N.lang ? ic("check", "s") : ""}</button>`).join("");
+  m.onclick = e => { const b = e.target.closest("button"); if (!b) return; I18N.set(b.dataset.l); closeLm(); };
+  document.body.appendChild(m);
+}
+document.addEventListener("click", e => { if (!e.target.closest("#lm") && !e.target.closest("#lng")) closeLm(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeLm(); });
+function wireTheme() { const lg = $("#lng"); if (lg) lg.onclick = () => openLm(lg); const b = $("#thm"); if (b) b.onclick = () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % 3]; ls.set("mtheme", theme === "auto" ? "" : theme); applyTheme(); toast("ธีม: " + TN[theme]); const n = $("#thm"); if (n) { n.outerHTML = themeBtn(); wireTheme(); } }; }
 applyTheme();
 let wk = { online: true }, tok = ls.get("mtok"), me = null, items = [], last = {}, img = {}, tab = "home", pollT = null, saving = false;
 const mById = id => METERS.find(m => m.id === id);
@@ -58,7 +70,7 @@ function logout() { tok = ""; ls.del("mtok"); ls.del("msnap"); me = null; clearT
 function loginView(mode) {
   $("#app").innerHTML = `<div class="login"><div class="lt">${langBtn()}${themeBtn()}</div><div class="logo">${ic("gauge")}</div>
   <h1>แอป<b>จดมิเตอร์</b></h1><svg class="wave" viewBox="0 0 150 12"><path d="M2 6 Q 14 -2 26 6 T 50 6 T 74 6 T 98 6 T 122 6 T 148 6"/></svg>
-  <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"} · เวอร์ชัน 15</div>
+  <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"} · เวอร์ชัน 16</div>
   <div class="lcard">
   <label class="f">รหัสพนักงาน</label><input class="in" id="u" autocapitalize="characters" autocomplete="username" placeholder="เช่น CH-1232">
   ${mode === "up" ? '<label class="f">ชื่อที่แสดง</label><input class="in" id="n" placeholder="ชื่อ-สกุล (แสดงในรายการ)">' : ""}
@@ -111,7 +123,7 @@ function render() {
 function homeView() {
   $("#barbox").innerHTML = "";
   const w = items.filter(i => i.status === "waiting" || i.status === "reading").length, ck = items.filter(i => i.status === "done").length;
-  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์ · เวอร์ชัน 15</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
+  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์ · เวอร์ชัน 16</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
   <button class="card modcard" data-go="send"><span class="qi">${ic("camera")}</span><div><b>ส่งรูปมิเตอร์</b><small>ถ่าย/เลือกรูป ตัวอ่านกรอกเลขให้ แล้วตรวจและบันทึกลงชีท</small></div>${ic("cr")}</button>
   <button class="card modcard" data-go="sum"><span class="qi">${ic("sheet")}</span><div><b>สรุปเลขมิเตอร์</b><small>ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom</small></div>${ic("cr")}</button>
   ${me.role === "admin" ? `<button class="card modcard" data-go="adm"><span class="qi">${ic("users")}</span><div><b>จัดการผู้ใช้</b><small>อนุมัติรหัสพนักงานที่สมัครใหม่</small></div>${ic("cr")}</button>` : ""}`;
