@@ -64,7 +64,7 @@ async function api(action, body) {
   if (!j.ok) { if (String(j.error).indexOf("auth:") === 0) logout(); throw new Error(j.error || "ผิดพลาด"); }
   return j;
 }
-function logout() { tok = ""; ls.del("mtok"); ls.del("msnap"); me = null; clearTimeout(pollT); render(); }
+function logout() { tok = ""; listSig = ""; ls.del("mtok"); ls.del("msnap"); ls.del("mthumb"); me = null; clearTimeout(pollT); render(); }
 
 /* ---------- เข้าสู่ระบบ ---------- */
 function loginView(mode) {
@@ -104,7 +104,8 @@ const MANUAL_MS = 120000;
 function sentMs(s) { s = String(s || ""); let t = Date.parse(s.replace(" ", "T")); if (isNaN(t)) t = Date.parse(s); return t; }
 function stale(i) { const t = sentMs(i.sent); return (i.status === "waiting" || i.status === "reading") && !isNaN(t) && Date.now() - t > MANUAL_MS; }
 function setItems(list) { const old = {}; items.forEach(i => old[i.id] = i); items = list.map(i => { i.date = nd(i.date); if (!wk.online && stale(i)) { i.status = "done"; i.manual = true; i.result = i.result || {}; } const o = old[i.id]; if (o && i.status === "done") { i.pick = o.pick; i.val = o.val; i.dup = o.dup; i.sel = o.sel; } return i; }); schedule(); }
-async function refresh() { const j = await api("list"); wk = j.worker || wk; setItems(j.items); snap(); }
+let listSig = "";
+async function refresh() { const j = await api("list", { sig: listSig }); wk = j.worker || wk; if (j.same) { if (!wk.online) setItems(items); else schedule(); return; } listSig = j.sig || ""; setItems(j.items); snap(); }
 /* ทุกคนเห็นรูปของทุกคนร่วมกัน: ดึงรายการใหม่เป็นระยะ (5 วิ ถ้ามีรูปกำลังอ่าน, ไม่เช่นนั้น 15 วิ) แล้ววาดใหม่เฉพาะเมื่อมีอะไรเปลี่ยน */
 let sig = "", ownF = ls.get("mown") || "all";
 const sigOf = () => items.map(i => i.id + i.status).join(",");
@@ -141,7 +142,7 @@ function homeView() {
   <button class="card modcard" data-go="sum"><span class="qi">${ic("sheet")}</span><div><b>สรุปเลขมิเตอร์</b><small>ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom</small></div>${ic("cr")}</button>
   ${me.role === "admin" ? `<button class="card modcard" data-go="adm"><span class="qi">${ic("users")}</span><div><b>จัดการผู้ใช้</b><small>อนุมัติรหัสพนักงานที่สมัครใหม่</small></div>${ic("cr")}</button>` : ""}`;
   document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { tab = b.dataset.go; render(); });
-  api("summary", { date: today() }).then(j => { const n = j.rows.filter(r => r.cur).length, e = $("#hchip"); if (e && tab === "home") e.textContent = `วันนี้ ${n}/${j.rows.length} มิเตอร์`; }).catch(() => {});
+  api("summary", { date: today() }).then(j => { const n = j.rows.filter(r => r.cur).length, e = $("#hchip"); if (e && tab === "home") e.textContent = `${n}/${j.rows.length} มิเตอร์ที่จดวันนี้`; }).catch(() => {});
 }
 const dmy = d => { const p = String(d).split("-"); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : d; };
 let sumDate = "", sumData = null;
@@ -439,7 +440,7 @@ function paintHero() {
   const H = $("#hero"); if (!H) return;
   const t = today(), mine = items.filter(i => i.date === t), n = mine.length, s = mine.filter(i => i.status === "saved").length, w = mine.filter(i => i.status === "waiting" || i.status === "reading").length, rd = items.filter(i => i.status === "done").length, oth = items.filter(i => i.status === "done" && i.user !== me.user).length;
   const pct = n ? s / n : 0, circ = 2 * Math.PI * 38;
-  H.innerHTML = (wk.online || !items.some(i => i.manual) ? "" : `<div class="msg warn offl">${ic("warn", "s")}<span>ตัวอ่านรูปออฟไลน์ รูปที่รอเกิน 2 นาทีให้กรอกเลขเองจากรูป</span></div>`) + `<div class="hero"><div><div class="eyebrow">วันนี้ ${t}</div><h2>${s}/${n} บันทึกแล้ว</h2><div class="chips"><span class="chip">รออ่าน ${w}</span><span class="chip">รอตรวจ ${rd}</span>${oth ? `<span class="chip">ของคนอื่น ${oth}</span>` : ""}</div></div>
+  H.innerHTML = (wk.online || !items.some(i => i.manual) ? "" : `<div class="msg warn offl">${ic("warn", "s")}<span>ระบบอ่านรูปอัตโนมัติยังไม่ตอบ รูปที่รอเกิน 2 นาทีให้กรอกเลขเองจากรูป</span></div>`) + `<div class="hero"><div><div class="eyebrow">วันนี้ ${t}</div><h2>${s}/${n} บันทึกแล้ว</h2><div class="chips"><span class="chip">รออ่าน ${w}</span><span class="chip">รอตรวจ ${rd}</span>${oth ? `<span class="chip">ของคนอื่น ${oth}</span>` : ""}</div></div>
   <svg class="ring" viewBox="0 0 92 92"><circle class="rb" cx="46" cy="46" r="38"/><circle class="rf" cx="46" cy="46" r="38" stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - pct)}"/><text x="46" y="52" text-anchor="middle">${Math.round(pct * 100)}%</text></svg></div>`;
 }
 function bulk() { const rd = items.filter(isReady); rd.forEach(i => { if (!i.sel) i.sel = false; }); return { rd, sel: rd.filter(i => i.sel), wait: items.filter(i => i.status === "done" && !isReady(i)).length, busy: items.filter(i => i.status === "waiting" || i.status === "reading").length }; }
@@ -450,7 +451,7 @@ function paintBar() {
   if (!b.rd.length && !b.wait && !b.busy) { B.innerHTML = ""; return; }
   const can = b.sel.length && !saving, allSel = b.rd.length && b.sel.length === b.rd.length;
   const hint = saving ? "กำลังบันทึก…" : !b.rd.length ? `ยังไม่มีรูปพร้อมบันทึก (รอยืนยัน ${b.wait}${b.busy ? " · รออ่าน " + b.busy : ""})` : !b.sel.length ? `ติ๊กเลือกรูปที่พร้อม แล้วกดบันทึก (พร้อม ${b.rd.length} · รอยืนยัน ${b.wait}${b.busy ? " · รออ่าน " + b.busy : ""})` : `เลือก ${b.sel.length} จากพร้อม ${b.rd.length} · รอยืนยัน ${b.wait}${b.busy ? " · รออ่าน " + b.busy : ""}`;
-  B.innerHTML = `<div class="bar"><div><div class="brow"><button class="btn sec" id="selall" ${b.rd.length ? "" : "disabled"}>${allSel ? "ไม่เลือกเลย" : "เลือกที่พร้อมทั้งหมด (" + b.rd.length + ")"}</button><button class="btn ${can ? "ok" : ""}" id="all" ${can ? "" : "disabled"}>${ic("check")}บันทึก (${b.sel.length})</button></div><div class="hint">${hint}</div></div></div>`;
+  B.innerHTML = `<div class="bar"><div><div class="brow"><button class="btn sec" id="selall" ${b.rd.length ? "" : "disabled"}>${allSel ? "ไม่เลือกเลย" : "เลือกที่พร้อมทั้งหมด (" + b.rd.length + ")"}</button><button class="btn ${can ? "ok" : ""}" id="all" ${can ? "" : "disabled"}>${ic("check")}บันทึก<span class="cn"> (${b.sel.length})</span></button></div><div class="hint">${hint}</div></div></div>`;
   $("#all").onclick = saveAll;
   $("#selall").onclick = () => { const v = !allSel; b.rd.forEach(i => i.sel = v); document.querySelectorAll(".card .sel").forEach(c => { const it = items.find(x => x.id === c.closest(".card").dataset.id); c.checked = !!(it && it.sel); }); paintBar(); };
 }
@@ -475,25 +476,31 @@ async function saveAll() {
 /* ดูรูปเต็มจอ: ปิดได้ด้วยปุ่ม X, แตะพื้นหลัง, ปุ่มย้อนกลับของมือถือ หรือ Esc */
 let lbEl = null;
 function closeLb(fromPop) { if (!lbEl) return; lbEl.remove(); lbEl = null; document.body.classList.remove("lbo"); if (!fromPop && history.state && history.state.lb) history.back(); }
-function openLb(src) {
+const fullImg = {};
+function openLb(src, id) {
   if (!src || lbEl) return;
   lbEl = document.createElement("div"); lbEl.id = "lb";
-  lbEl.innerHTML = `<button class="lbx" aria-label="ปิด">${ic("x")}</button><img src="${src}" alt="">`;
+  lbEl.innerHTML = `<button class="lbx" aria-label="ปิด">${ic("x")}</button><img src="${fullImg[id] || src}" alt="">`;
+  if (id && !fullImg[id]) api("img", { id, full: 1 }).then(j => { fullImg[id] = `data:${j.mime};base64,${j.b64}`; const e = lbEl && lbEl.querySelector("img"); if (e) e.src = fullImg[id]; }).catch(() => {});
   lbEl.onclick = e => { if (!e.target.closest("img")) closeLb(); };
   document.body.appendChild(lbEl); document.body.classList.add("lbo");
   try { history.pushState({ lb: 1 }, ""); } catch (e) {}
 }
 window.addEventListener("popstate", () => closeLb(true));
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeLb(); });
+/* ภาพย่อ: เก็บในเครื่อง (localStorage) ครั้งต่อไปไม่ต้องโหลดใหม่ */
+let thumbSave = 0; const thumbIds = [];
+try { const o = JSON.parse(ls.get("mthumb") || "{}"); Object.keys(o).forEach(k => { img[k] = o[k]; thumbIds.push(k); }); } catch (e) {}
+function keepThumb(id) { if (thumbIds.indexOf(id) < 0) thumbIds.push(id); clearTimeout(thumbSave); thumbSave = setTimeout(() => { const keep = thumbIds.slice(-70), o = {}; keep.forEach(k => { if (img[k] && img[k].length < 60000) o[k] = img[k]; }); try { ls.set("mthumb", JSON.stringify(o)); } catch (e) { ls.del("mthumb"); } }, 1500); }
 const imgQ = []; let imgBusy = 0;
-function pumpImg() { while (imgBusy < 3 && imgQ.length) { const id = imgQ.shift(); if (img[id]) continue; imgBusy++; api("img", { id }).then(j => { img[id] = `data:${j.mime};base64,${j.b64}`; document.querySelectorAll(`img[data-img="${id}"]`).forEach(e => e.src = img[id]); }).catch(() => {}).then(() => { imgBusy--; pumpImg(); }); } }
+function pumpImg() { while (imgBusy < 3 && imgQ.length) { const id = imgQ.shift(); if (img[id]) continue; imgBusy++; api("img", { id }).then(j => { img[id] = `data:${j.mime};base64,${j.b64}`; if (j.t) keepThumb(id); document.querySelectorAll(`img[data-img="${id}"]`).forEach(e => e.src = img[id]); }).catch(() => {}).then(() => { imgBusy--; pumpImg(); }); } }
 const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); const id = e.target.dataset.img; if (!img[id] && imgQ.indexOf(id) < 0) imgQ.push(id); pumpImg(); } }), { rootMargin: "300px" }) : null;
 function lazyImg(id, el) { if (io) io.observe(el); else { imgQ.push(id); pumpImg(); } }
 function wire(it) {
   const c = document.querySelector(`.card[data-id="${it.id}"]`); if (!c) return;
   const im = c.querySelector("img.th");
   if (!img[it.id]) lazyImg(it.id, im);
-  im.onclick = () => openLb(im.src);
+  im.onclick = () => openLb(im.src, it.id);
   const doRm = async () => { if (!confirm("ลบรูปนี้?")) return; try { await api("remove", { id: it.id }); await refresh(); paintItems(); } catch (e) { toast(e.message, 1); } };
   const rm = c.querySelector(".rm"); if (rm) rm.onclick = doRm;
   if (it.status !== "done") return;
