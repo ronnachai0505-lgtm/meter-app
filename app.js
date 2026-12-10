@@ -27,7 +27,7 @@ async function api(action, body) {
   if (!j.ok) { if (String(j.error).indexOf("auth:") === 0) logout(); throw new Error(j.error || "ผิดพลาด"); }
   return j;
 }
-function logout() { tok = ""; ls.del("mtok"); me = null; clearTimeout(pollT); render(); }
+function logout() { tok = ""; ls.del("mtok"); ls.del("msnap"); me = null; clearTimeout(pollT); render(); }
 
 /* ---------- เข้าสู่ระบบ ---------- */
 function loginView(mode) {
@@ -46,21 +46,24 @@ function loginView(mode) {
   $("#go").onclick = async () => {
     const b = $("#go"); b.disabled = true; err("");
     try {
-      if (mode === "in") { const j = await api("login", { user: $("#u").value, pass: $("#p").value }); tok = j.token; ls.set("mtok", tok); await start(); }
+      if (mode === "in") { const j = await api("login", { user: $("#u").value, pass: $("#p").value }); tok = j.token; ls.set("mtok", tok); applyInit(j); render(); }
       else { const j = await api("register", { user: $("#u").value, pass: $("#p").value, name: $("#n").value }); err(j.pending ? "สมัครแล้ว รอผู้ดูแลอนุมัติ" : "สมัครแล้ว คุณเป็นผู้ดูแล เข้าสู่ระบบได้เลย", true); if (!j.pending) setTimeout(() => loginView("in"), 900); }
     } catch (e) { err(e.message); }
     b.disabled = false;
   };
   $("#p").onkeydown = e => { if (e.key === "Enter") $("#go").click(); };
 }
+function snap() { try { ls.set("msnap", JSON.stringify({ me, last, items: items.map(i => ({ id: i.id, file: i.file, date: i.date, user: i.user, status: i.status, result: i.result, saved: i.saved })) })); } catch (e) {} }
+function applyInit(j) { me = { user: j.user, name: j.name, role: j.role }; last = j.last || {}; setItems(j.items || []); snap(); }
 async function start() {
-  me = await api("me");
-  try { last = (await api("last")).last; } catch (e) {}
-  await refresh(); render();
+  let cached = null; try { cached = JSON.parse(ls.get("msnap") || "null"); } catch (e) {}
+  if (cached && cached.me) { me = cached.me; last = cached.last || {}; items = cached.items.map(i => Object.assign(i, { date: nd(i.date) })); render(); schedule(); }
+  const j = await api("init"); applyInit(j); render();
 }
 const nd = d => /^\d{4}-\d\d-\d\d$/.test(d) ? d : (isNaN(new Date(d)) ? today() : new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" }));
 let flt = "check";
-async function refresh() { const old = {}; items.forEach(i => old[i.id] = i); items = (await api("list")).items.map(i => { i.date = nd(i.date); const o = old[i.id]; if (o && i.status === "done") { i.pick = o.pick; i.val = o.val; i.tick = o.tick; i.dup = o.dup; i.sel = o.sel; } return i; }); schedule(); }
+function setItems(list) { const old = {}; items.forEach(i => old[i.id] = i); items = list.map(i => { i.date = nd(i.date); const o = old[i.id]; if (o && i.status === "done") { i.pick = o.pick; i.val = o.val; i.tick = o.tick; i.dup = o.dup; i.sel = o.sel; } return i; }); schedule(); }
+async function refresh() { const j = await api("list"); setItems(j.items); snap(); }
 function schedule() { clearTimeout(pollT); if (!me) return; if (items.some(i => i.status === "waiting" || i.status === "reading")) pollT = setTimeout(async () => { try { await refresh(); if (tab === "send") paintItems(); } catch (e) {} }, 5000); }
 
 /* ---------- เฟรมหลัก ---------- */
@@ -198,10 +201,14 @@ async function saveAll() {
   } catch (e) { toast(e.message, 1); }
   saving = false; paintItems();
 }
+const imgQ = []; let imgBusy = 0;
+function pumpImg() { while (imgBusy < 3 && imgQ.length) { const id = imgQ.shift(); if (img[id]) continue; imgBusy++; api("img", { id }).then(j => { img[id] = `data:${j.mime};base64,${j.b64}`; document.querySelectorAll(`img[data-img="${id}"]`).forEach(e => e.src = img[id]); }).catch(() => {}).then(() => { imgBusy--; pumpImg(); }); } }
+const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); const id = e.target.dataset.img; if (!img[id] && imgQ.indexOf(id) < 0) imgQ.push(id); pumpImg(); } }), { rootMargin: "300px" }) : null;
+function lazyImg(id, el) { if (io) io.observe(el); else { imgQ.push(id); pumpImg(); } }
 function wire(it) {
   const c = document.querySelector(`.card[data-id="${it.id}"]`); if (!c) return;
   const im = c.querySelector("img.th");
-  if (!img[it.id]) api("img", { id: it.id }).then(j => { img[it.id] = `data:${j.mime};base64,${j.b64}`; const e = document.querySelector(`img[data-img="${it.id}"]`); if (e) e.src = img[it.id]; }).catch(() => {});
+  if (!img[it.id]) lazyImg(it.id, im);
   im.onclick = () => { const w = window.open(""); if (w) w.document.write(`<body style="margin:0;background:#000"><img src="${im.src}" style="max-width:100%">`); };
   const doRm = async () => { if (!confirm("ลบรูปนี้?")) return; try { await api("remove", { id: it.id }); await refresh(); paintItems(); } catch (e) { toast(e.message, 1); } };
   const rm = c.querySelector(".rm"); if (rm) rm.onclick = doRm;
