@@ -1,0 +1,212 @@
+(() => {
+const C = window.APP_CONFIG, METERS = C.METERS, API = C.API;
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ls = { get: k => { try { return localStorage.getItem(k) || ""; } catch (e) { return window["__" + k] || ""; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { window["__" + k] = v; } }, del: k => { try { localStorage.removeItem(k); } catch (e) { window["__" + k] = ""; } } };
+const IC = {
+  camera: '<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>',
+  check: '<circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
+  out: '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>',
+  trash: '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  warn: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  up: '<path d="M12 13v8"/><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="m8 17 4-4 4 4"/>',
+  gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>'
+};
+const ic = (n, c) => `<svg class="ic ${c || ""}" viewBox="0 0 24 24">${IC[n]}</svg>`;
+let tok = ls.get("mtok"), me = null, items = [], last = {}, img = {}, tab = "send", pollT = null, saving = false;
+const mById = id => METERS.find(m => m.id === id);
+const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+let tt; const toast = (t, bad) => { const e = $("#toast"); e.textContent = t; e.className = "toast" + (bad ? " bad" : ""); e.hidden = false; clearTimeout(tt); tt = setTimeout(() => e.hidden = true, 3200); };
+
+async function api(action, body) {
+  let r;
+  try { r = await fetch(C.API, { method: "POST", body: JSON.stringify(Object.assign({ action, token: tok }, body || {})) }); }
+  catch (e) { throw new Error("ต่อเน็ตไม่ได้"); }
+  let j; try { j = await r.json(); } catch (e) { throw new Error("เซิร์ฟเวอร์ตอบผิดรูปแบบ"); }
+  if (!j.ok) { if (String(j.error).indexOf("auth:") === 0) logout(); throw new Error(j.error || "ผิดพลาด"); }
+  return j;
+}
+function logout() { tok = ""; ls.del("mtok"); me = null; clearTimeout(pollT); render(); }
+
+/* ---------- เข้าสู่ระบบ ---------- */
+function loginView(mode) {
+  $("#app").innerHTML = `<div class="login"><div class="logo">${ic("gauge")}</div>
+  <h1>แอป<b>จดมิเตอร์</b></h1><svg class="wave" viewBox="0 0 150 12"><path d="M2 6 Q 14 -2 26 6 T 50 6 T 74 6 T 98 6 T 122 6 T 148 6"/></svg>
+  <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"}</div>
+  <div class="lcard">
+  <label class="f">ชื่อผู้ใช้</label><input class="in" id="u" autocapitalize="none" autocomplete="username" placeholder="อังกฤษ/ตัวเลข เช่น ch1232">
+  ${mode === "up" ? '<label class="f">ชื่อที่แสดง</label><input class="in" id="n" placeholder="ชื่อ-สกุล">' : ""}
+  <label class="f">รหัสผ่าน</label><div class="pw"><input class="in" id="p" type="password" autocomplete="${mode === "in" ? "current-password" : "new-password"}" placeholder="อย่างน้อย 6 ตัว"><button type="button" id="sh">แสดง</button></div>
+  <div class="err" id="e"></div><button class="btn" id="go">${mode === "in" ? "เข้าสู่ระบบ" : "สมัคร"}</button></div>
+  <button class="link" id="sw">${mode === "in" ? "ยังไม่มีบัญชี? สมัครใช้งาน" : "มีบัญชีแล้ว? เข้าสู่ระบบ"}</button></div>`;
+  $("#sw").onclick = () => loginView(mode === "in" ? "up" : "in");
+  $("#sh").onclick = () => { const p = $("#p"); p.type = p.type === "password" ? "text" : "password"; $("#sh").textContent = p.type === "password" ? "แสดง" : "ซ่อน"; };
+  const err = (t, g) => { const e = $("#e"); e.textContent = t; e.className = "err" + (g ? " good" : ""); };
+  $("#go").onclick = async () => {
+    const b = $("#go"); b.disabled = true; err("");
+    try {
+      if (mode === "in") { const j = await api("login", { user: $("#u").value, pass: $("#p").value }); tok = j.token; ls.set("mtok", tok); await start(); }
+      else { const j = await api("register", { user: $("#u").value, pass: $("#p").value, name: $("#n").value }); err(j.pending ? "สมัครแล้ว รอผู้ดูแลอนุมัติ" : "สมัครแล้ว คุณเป็นผู้ดูแล เข้าสู่ระบบได้เลย", true); if (!j.pending) setTimeout(() => loginView("in"), 900); }
+    } catch (e) { err(e.message); }
+    b.disabled = false;
+  };
+  $("#p").onkeydown = e => { if (e.key === "Enter") $("#go").click(); };
+}
+async function start() {
+  me = await api("me");
+  try { last = (await api("last")).last; } catch (e) {}
+  await refresh(); render();
+}
+async function refresh() { items = (await api("list")).items; schedule(); }
+function schedule() { clearTimeout(pollT); if (!me) return; if (items.some(i => i.status === "waiting" || i.status === "reading")) pollT = setTimeout(async () => { try { await refresh(); if (tab === "send") paintItems(); } catch (e) {} }, 5000); }
+
+/* ---------- เฟรมหลัก ---------- */
+function render() {
+  if (!tok || !me) return loginView("in");
+  $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo">${ic("gauge")}</span>จดมิเตอร์</div><button class="iconbtn" id="out">${ic("out", "s")}${esc(me.name)}</button></div>
+  <div class="view" id="body"></div><div id="barbox"></div>
+  <nav class="tabs"><button id="tS" class="${tab === "send" ? "on" : ""}">${ic("camera")}ส่งรูป</button>${me.role === "admin" ? `<button id="tA" class="${tab === "adm" ? "on" : ""}">${ic("users")}ผู้ใช้</button>` : ""}</nav>`;
+  $("#out").onclick = () => { if (confirm("ออกจากระบบ?")) logout(); };
+  $("#tS").onclick = () => { tab = "send"; render(); };
+  if ($("#tA")) $("#tA").onclick = () => { tab = "adm"; render(); };
+  tab === "adm" ? adminView() : sendView();
+}
+function sendView() {
+  $("#body").innerHTML = `<div id="hero"></div>
+  <div class="card"><div class="drow"><span>วันที่ในรูป</span><input class="in" type="date" id="dt" value="${today()}" style="height:44px"></div>
+  <div class="up" id="drop">${ic("up", "big")}<b>ถ่ายรูป / เลือกรูปมิเตอร์</b><div class="hint">เลือกได้หลายรูปพร้อมกัน หรือลากมาวางที่นี่</div>
+  <input type="file" id="f" accept="image/&#42;" multiple hidden><button class="btn sm" id="pick" style="margin:0 auto">${ic("camera", "s")}เลือกรูป</button></div>
+  <div class="err" id="ue"></div><div class="hint" id="prog" style="color:var(--mute);font-size:.85rem"></div></div>
+  <div class="sec-t"><span>รูปของฉัน</span></div><div id="list"></div>`;
+  $("#pick").onclick = () => $("#f").click(); $("#f").onchange = e => upload([...e.target.files]);
+  const d = $("#drop"); d.ondragover = e => { e.preventDefault(); d.classList.add("on"); }; d.ondragleave = () => d.classList.remove("on");
+  d.ondrop = e => { e.preventDefault(); d.classList.remove("on"); upload([...e.dataTransfer.files]); };
+  paintItems();
+}
+function shrink(file) {
+  return new Promise(async (res, rej) => {
+    try { const bmp = await createImageBitmap(file); const s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)); const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s); c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height); const url = c.toDataURL("image/jpeg", .88); res({ url, b64: url.split(",")[1] }); }
+    catch (e) { rej(new Error("เปิดรูปไม่ได้: " + file.name)); }
+  });
+}
+async function upload(files) {
+  files = files.filter(f => /^image\//.test(f.type)); if (!files.length) return;
+  const date = $("#dt").value || today(), errs = []; let n = 0;
+  for (const f of files) {
+    $("#prog").textContent = `กำลังส่ง ${++n}/${files.length} …`;
+    try { const s = await shrink(f); const j = await api("upload", { filename: f.name.replace(/\.\w+$/, "") + ".jpg", mime: "image/jpeg", b64: s.b64, date }); img[j.id] = s.url; }
+    catch (e) { errs.push(f.name + ": " + e.message); }
+  }
+  $("#prog").textContent = (files.length - errs.length) + " รูปส่งแล้ว รอเครื่องอ่านรูป"; $("#ue").textContent = errs.join(" | ");
+  $("#f").value = ""; await refresh(); paintItems();
+}
+
+/* ---------- การ์ดรูป ---------- */
+const SN = { waiting: "รออ่าน", reading: "กำลังอ่าน", done: "รอตรวจ", saved: "บันทึกแล้ว", error: "อ่านไม่สำเร็จ" };
+function guess(it) { const r = it.result || {}; return it.pick != null ? it.pick : (r.label && mById(r.label) ? r.label : (r.look && mById(r.look) ? r.look : "")); }
+function valOf(it) { const r = it.result || {}; return it.val != null ? it.val : (r.value != null ? r.value : (r.suggest != null ? r.suggest : "")); }
+function evalItem(it) {
+  const r = it.result || {}, mid = guess(it), val = valOf(it), v = Number(val), lookGuess = !r.label && r.look && mById(r.look);
+  let html = "", needTick = r.value == null || r.how === "disagree" || !!lookGuess, bad = false;
+  const msg = (k, ico, t) => html += `<div class="msg ${k}">${ic(ico, "s")}<span>${t}</span></div>`;
+  if (lookGuess && mid === r.look) msg("warn", "warn", "เดามิเตอร์จากหน้าตา ตรวจกับรูป");
+  if (r.how === "disagree") msg("warn", "warn", "การอ่านสองวิธีไม่ตรงกัน ดูรูปแล้วเลือกค่าที่ถูก");
+  else if (r.value == null && r.suggest != null) msg("warn", "warn", "ข้อเสนอจากตัวอ่าน ตรวจเลข/ทศนิยมกับรูป");
+  else if (r.value == null) msg("bad", "warn", "อ่านเลขไม่ได้ กรอกเอง");
+  if (val === "" || !isFinite(v) || v < 0) bad = true;
+  else if (mid && last[mid]) { const p = last[mid];
+    if (v < p.value) { msg("bad", "warn", `น้อยกว่าครั้งก่อน (${p.value} ณ ${p.date})`); needTick = true; }
+    else if (v === p.value) msg("warn", "warn", `เท่ากับครั้งก่อน (${p.date}) มิเตอร์หยุดหรืออ่านซ้ำ?`);
+    else msg("ok", "check", `ครั้งก่อน ${p.value} (${p.date}) เพิ่ม ${+(v - p.value).toFixed(3)}`); }
+  if (it.dup) msg("warn", "warn", it.dup);
+  if (needTick) html += `<label class="chk"><input type="checkbox" class="tk" ${it.tick ? "checked" : ""}>ตรวจกับรูปแล้ว ถูกต้อง</label>`;
+  return { html, can: !!mid && !bad && (!needTick || !!it.tick) };
+}
+function card(it) {
+  const r = it.result || {}, sv = it.saved || (it.status === "saved" ? { meter: r.label || guess(it), value: it.val, date: it.date } : null);
+  const head = `<div class="it"><img class="th" data-img="${it.id}" src="${img[it.id] || ""}" alt="">
+  <div class="mt"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="st ${it.status}">${SN[it.status] || it.status}</span><span class="fn">${esc(it.date)}${me.role === "admin" ? " · " + esc(it.user) : ""}</span></div>
+  <div class="fn">${esc(it.file)}</div>`;
+  if (it.status === "saved") {
+    const m = sv && mById(sv.meter);
+    return `<div class="card" data-id="${it.id}">${head}<div class="saved-row" style="margin-top:6px"><span>${ic("check", "s")} ${esc(sv && sv.meter || "")} ${m ? "· " + esc(m.name) : ""}</span><b>${esc(sv && sv.value != null ? sv.value : "")}</b></div></div></div></div>`;
+  }
+  if (it.status === "done") {
+    const x = evalItem(it), mid = guess(it);
+    return `<div class="card" data-id="${it.id}">${head}</div></div>
+    <select class="in m">${'<option value="">— เลือกมิเตอร์ —</option>' + ["Electricity", "Water", "GAS"].map(t => `<optgroup label="${t}">` + METERS.filter(m => m.type === t).map(m => `<option value="${m.id}"${m.id === mid ? " selected" : ""}>${m.id} · ${esc(m.name)}</option>`).join("") + "</optgroup>").join("")}</select>
+    <div class="row2"><input class="in v" inputmode="decimal" value="${esc(valOf(it))}" placeholder="เลขมิเตอร์" style="flex:1.3"><input class="in d" type="date" value="${esc(it.date)}"></div>
+    <div class="raw">อ่านได้: ${esc(r.suggest_text || r.text || "—")}${r.how ? " · วิธี: " + esc(r.how) : ""}</div>
+    <div class="ca">${x.html}</div>
+    <div class="acts"><button class="btn sec sm rm">${ic("trash", "s")}ลบรูป</button></div></div>`;
+  }
+  return `<div class="card" data-id="${it.id}">${head}${it.status === "error" ? `<div class="msg bad">${esc(r.error || "")}</div>` : ""}</div></div>
+  <div class="acts"><button class="btn sec sm rm">${ic("trash", "s")}ลบรูป</button></div></div>`;
+}
+function paintItems() {
+  const L = $("#list"); if (!L) return;
+  L.innerHTML = items.length ? items.map(card).join("") : '<div class="empty">ยังไม่มีรูป</div>';
+  items.forEach(wire); paintHero(); paintBar();
+}
+function paintHero() {
+  const H = $("#hero"); if (!H) return;
+  const t = today(), mine = items.filter(i => i.date === t), n = mine.length, s = mine.filter(i => i.status === "saved").length, w = mine.filter(i => i.status === "waiting" || i.status === "reading").length, rd = mine.filter(i => i.status === "done").length;
+  const pct = n ? s / n : 0, circ = 2 * Math.PI * 38;
+  H.innerHTML = `<div class="hero"><div><div class="eyebrow">วันนี้ ${t}</div><h2>${s}/${n} บันทึกแล้ว</h2><div class="chips"><span class="chip">รออ่าน ${w}</span><span class="chip">รอตรวจ ${rd}</span></div></div>
+  <svg class="ring" viewBox="0 0 92 92"><circle class="rb" cx="46" cy="46" r="38"/><circle class="rf" cx="46" cy="46" r="38" stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - pct)}"/><text x="46" y="52" text-anchor="middle">${Math.round(pct * 100)}%</text></svg></div>`;
+}
+function bulk() { const dn = items.filter(i => i.status === "done"), busy = items.some(i => i.status === "waiting" || i.status === "reading"); const ev = dn.map(i => ({ i, x: evalItem(i) })); return { dn, busy, ev, bad: ev.filter(e => !e.x.can).length }; }
+function paintBar() {
+  const B = $("#barbox"); if (!B) return;
+  if (tab !== "send") { B.innerHTML = ""; return; }
+  const b = bulk();
+  if (!b.dn.length && !b.busy) { B.innerHTML = ""; return; }
+  const ready = b.dn.length && !b.busy && !b.bad && !saving;
+  let hint = saving ? "กำลังบันทึก…" : b.busy ? "รอตัวอ่านรูปให้เสร็จทุกรูปก่อน" : b.bad ? `ยังตรวจไม่ครบ ${b.bad} รูป (เลือกมิเตอร์ / กรอกเลข / ติ๊กตรวจแล้ว)` : "ครบแล้ว กดครั้งเดียวบันทึกทุกรูป ไม่บันทึกซ้ำ";
+  B.innerHTML = `<div class="bar"><div><button class="btn ${ready ? "ok" : ""}" id="all" ${ready ? "" : "disabled"}>${ic("check")}บันทึกลงชีททั้งหมด (${b.dn.length})</button><div class="hint">${hint}</div></div></div>`;
+  $("#all").onclick = saveAll;
+}
+function wire(it) {
+  const c = document.querySelector(`.card[data-id="${it.id}"]`); if (!c) return;
+  const im = c.querySelector("img.th");
+  if (!img[it.id]) api("img", { id: it.id }).then(j => { img[it.id] = `data:${j.mime};base64,${j.b64}`; const e = document.querySelector(`img[data-img="${it.id}"]`); if (e) e.src = img[it.id]; }).catch(() => {});
+  im.onclick = () => { const w = window.open(""); if (w) w.document.write(`<body style="margin:0;background:#000"><img src="${im.src}" style="max-width:100%">`); };
+  const doRm = async () => { if (!confirm("ลบรูปนี้?")) return; try { await api("remove", { id: it.id }); await refresh(); paintItems(); } catch (e) { toast(e.message, 1); } };
+  const rm = c.querySelector(".rm"); if (rm) rm.onclick = doRm;
+  if (it.status !== "done") return;
+  const m = c.querySelector(".m"), v = c.querySelector(".v"), d = c.querySelector(".d"), ca = c.querySelector(".ca");
+  const redo = () => { it.pick = m.value; it.val = v.value; it.date = d.value; it.dup = ""; const x = evalItem(it); ca.innerHTML = x.html; const tk = ca.querySelector(".tk"); if (tk) tk.onchange = () => { it.tick = tk.checked; paintBar(); }; paintBar(); };
+  m.onchange = () => { it.tick = false; redo(); }; v.oninput = () => { it.tick = false; redo(); }; d.onchange = () => { it.date = d.value; };
+  const tk = ca.querySelector(".tk"); if (tk) tk.onchange = () => { it.tick = tk.checked; paintBar(); };
+}
+async function saveAll() {
+  if (saving) return; const b = bulk(); if (!b.dn.length || b.busy || b.bad) return;
+  saving = true; paintBar();
+  try {
+    const j = await api("confirmAll", { items: b.dn.map(i => ({ id: i.id, meter: guess(i), value: Number(valOf(i)), date: i.date, how: (i.result || {}).how || "manual" })) });
+    let ok = 0, already = 0, dup = 0, err = 0;
+    j.results.forEach(r => {
+      const it = items.find(x => x.id === r.id); if (!it) return;
+      if (r.status === "saved") { ok++; it.status = "saved"; it.saved = r.saved; const mm = r.saved.meter; if (!last[mm] || last[mm].date <= r.saved.date) last[mm] = { date: r.saved.date, value: r.saved.value }; }
+      else if (r.status === "already") { already++; it.status = "saved"; it.saved = r.saved; }
+      else if (r.status === "dup") { dup++; it.dup = `มีค่าของมิเตอร์นี้วันที่นี้อยู่ในชีทแล้ว (${r.value}) จึงไม่บันทึกซ้ำ ลบรูปนี้หรือเปลี่ยนวันที่`; it.tick = false; }
+      else { err++; it.dup = "บันทึกไม่ได้: " + (r.msg || ""); }
+    });
+    const parts = []; if (ok) parts.push(`บันทึกแล้ว ${ok} รายการ`); if (already) parts.push(`เคยบันทึกแล้ว ${already} (ไม่บันทึกซ้ำ)`); if (dup) parts.push(`ซ้ำกับในชีท ${dup}`); if (err) parts.push(`ผิดพลาด ${err}`);
+    toast((ok || already ? "✓ " : "") + parts.join(" · "), dup || err ? 1 : 0);
+  } catch (e) { toast(e.message, 1); }
+  saving = false; paintItems();
+}
+
+/* ---------- ผู้ดูแล ---------- */
+async function adminView() {
+  $("#barbox").innerHTML = ""; $("#body").innerHTML = '<div class="empty">กำลังโหลด…</div>';
+  let users; try { users = (await api("users")).users; } catch (e) { $("#body").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; return; }
+  $("#body").innerHTML = '<div class="sec-t"><span>ผู้ใช้งาน</span></div>' + users.map(u => `<div class="card"><div class="urow"><div><b>${esc(u.user)}</b> · ${esc(u.name)}<div class="sub">${esc(u.role)} · ${esc(u.status)} · ${esc(u.created)}</div></div>
+  <div>${u.status !== "active" ? `<button class="btn sm" data-a="active" data-u="${esc(u.user)}">อนุมัติ</button>` : ""}${u.status === "active" && u.user !== me.user ? `<button class="btn sec sm" data-a="disabled" data-u="${esc(u.user)}">ปิดบัญชี</button>` : ""}</div></div></div>`).join("");
+  document.querySelectorAll("[data-a]").forEach(b => b.onclick = async () => { try { await api("setUser", { target: b.dataset.u, status: b.dataset.a }); adminView(); } catch (e) { toast(e.message, 1); } });
+}
+
+(async () => { if (tok) { try { await start(); } catch (e) { render(); } } else render(); })();
+})();
