@@ -201,3 +201,5 @@ label.f{font-size:.78rem;text-transform:none;letter-spacing:.01em;margin:14px 2p
 .lbd{height:46px;padding:0 16px;border-radius:12px;background:var(--brand);color:#fff;font-weight:700;flex:none}
 .lbe .fixb{height:32px}
 .lbe{display:flex;flex-direction:column;max-height:none}.lbe .lbr{order:-1;margin-top:0}.lbe .lbm{max-height:19vh;overflow:auto;margin-top:2px}
+
+.dsel{width:22px;height:22px;accent-color:var(--bad);flex:none}

@@ -113,6 +113,7 @@ let viewDay = today();
 const dayItems = () => items.filter(i => i.date === viewDay);
 const vis = () => ownF === "me" && me ? dayItems().filter(i => i.user === me.user) : dayItems();
 const RL = r => r === "admin" ? "ผู้ดูแล" : r === "lead" ? "หัวหน้า" : "พนักงาน";
+const canDel = i => !!me && (me.role === "admin" || i.user === me.user);
 const canEdit = i => !!me && (me.role === "admin" || me.role === "lead" || i.user === me.user);
 const pendN = () => items.filter(i => (i.status === "done" || i.status === "error") && canEdit(i)).length;
 function badge() { const b = document.querySelector('.tabs [data-t="send"]'); if (!b) return; let e = b.querySelector(".bdg"), n = pendN(); if (!n) { if (e) e.remove(); return; } if (!e) { e = document.createElement("i"); e.className = "bdg"; b.appendChild(e); } e.textContent = n; }
@@ -446,7 +447,8 @@ function card(it) {
   const dx = it.status === "done" && canEdit(it) ? evalItem(it) : null, rdy = dx && dx.can;
   const th = `<img class="th" data-img="${it.id}" src="${img[it.id] || ""}" alt="">`;
   const meta = `${rdy ? `<input type="checkbox" class="sel" ${it.sel ? "checked" : ""}>` : ""}<span class="st ${rdy ? "ready" : it.status === "done" ? "chk" : it.status}">${rdy ? "พร้อมบันทึก" : it.status === "done" ? "รอยืนยัน" : (SN[it.status] || it.status)}</span><span class="fn"><b class="by${it.user === me.user ? " me" : ""}">${it.user === me.user ? "คุณ" : esc(it.user)}</b> · ${esc(dmy(it.date).slice(0, 5))} · ${esc(it.file)}</span>`;
-  const rmb = it.user === me.user || me.role === "admin" ? `<button class="x rm" title="ลบรูป">${ic("trash", "s")}</button>` : "";
+  const dck = flt === "check" && canDel(it) && it.status !== "saved" ? `<input type="checkbox" class="dsel" ${it.dsel ? "checked" : ""} title="เลือกเพื่อลบ">` : "";
+  const rmb = dck + (canDel(it) ? `<button class="x rm" title="ลบรูป">${ic("trash", "s")}</button>` : "");
   if (it.status === "saved") {
     const sv = it.saved || { meter: r.label || "", value: it.val }, m = mById(sv.meter);
     return `<div class="card r sv" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}</div><div class="saved-row"><span>${ic("check", "s")} ${esc(sv.meter)}${m ? " · " + esc(m.name) : ""}${sv.by ? `<small class="sby"> · บันทึกโดย ${esc(sv.by)}</small>` : ""}</span><b>${esc(sv.value != null ? sv.value : "")}</b></div></div></div>`;
@@ -481,8 +483,19 @@ function paintItems() {
   const list = vis().filter(FL[flt]).sort((a, b) => (ord[a.status] - ord[b.status]) || (guess(a) > guess(b) ? 1 : -1));
   paintFlt();
   const oth = items.filter(i => i.date !== viewDay && i.status !== "saved").length;
-  L.innerHTML = (list.length ? list.map(card).join("") : '<div class="empty">ไม่มีรายการของวันที่ ' + dmy(viewDay) + '</div>') + (oth ? `<div class="hint" style="text-align:center;margin:10px 0">มีรายการค้างของวันอื่น ${oth} รูป (เปลี่ยนวันที่ด้านบนเพื่อดู)</div>` : "");
-  list.forEach(wire); paintHero(); paintBar();
+  const dl = flt === "check" ? list.filter(canDel) : [];
+  const dtool = dl.length ? `<div class="brow" id="dtool" style="margin-bottom:10px"><button class="btn sec" id="dall"></button><button class="btn" id="ddel" style="background:var(--bad)"></button></div>` : "";
+  L.innerHTML = dtool + (list.length ? list.map(card).join("") : '<div class="empty">ไม่มีรายการของวันที่ ' + dmy(viewDay) + '</div>') + (oth ? `<div class="hint" style="text-align:center;margin:10px 0">มีรายการค้างของวันอื่น ${oth} รูป (เปลี่ยนวันที่ด้านบนเพื่อดู)</div>` : "");
+  list.forEach(wire); paintHero(); paintBar(); wireDel(dl);
+}
+let deleting = false;
+function wireDel(dl) {
+  const A = $("#dall"), D = $("#ddel"); if (!A) return;
+  const upd = () => { const n = dl.filter(i => i.dsel).length; A.textContent = n === dl.length ? "ไม่เลือกเลย" : "เลือกทั้งหมด (" + dl.length + ")"; D.textContent = deleting ? "กำลังลบ…" : "ลบที่เลือก (" + n + ")"; D.disabled = !n || deleting; D.style.opacity = D.disabled ? .5 : 1; };
+  document.querySelectorAll("#list .dsel").forEach(c => c.onchange = () => { const it = items.find(x => x.id === c.closest(".card").dataset.id); if (it) it.dsel = c.checked; upd(); });
+  A.onclick = () => { const v = dl.filter(i => i.dsel).length !== dl.length; dl.forEach(i => i.dsel = v); document.querySelectorAll("#list .dsel").forEach(c => c.checked = v); upd(); };
+  D.onclick = async () => { const sel = dl.filter(i => i.dsel); if (!sel.length || deleting) return; if (!confirm("ลบรูปที่เลือก " + sel.length + " รูป? (ลบแล้วเอากลับไม่ได้)")) return; deleting = true; upd(); let ok = 0, bad = 0; for (const it of sel) { try { await api("remove", { id: it.id }); ok++; } catch (e) { bad++; } } deleting = false; try { await refresh(); } catch (e) {} paintItems(); toast("ลบแล้ว " + ok + " รูป" + (bad ? " · ลบไม่ได้ " + bad : ""), bad ? 1 : 0); };
+  upd();
 }
 function paintHero() {
   const H = $("#hero"); if (!H) return;
