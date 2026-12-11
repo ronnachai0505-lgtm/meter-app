@@ -112,7 +112,8 @@ const sigOf = () => items.map(i => i.id + i.status).join(",");
 let viewDay = today();
 const dayItems = () => items.filter(i => i.date === viewDay);
 const vis = () => ownF === "me" && me ? dayItems().filter(i => i.user === me.user) : dayItems();
-const canEdit = i => !!me && (me.role === "admin" || i.user === me.user);
+const RL = r => r === "admin" ? "ผู้ดูแล" : r === "lead" ? "หัวหน้า" : "พนักงาน";
+const canEdit = i => !!me && (me.role === "admin" || me.role === "lead" || i.user === me.user);
 const pendN = () => items.filter(i => (i.status === "done" || i.status === "error") && canEdit(i)).length;
 function badge() { const b = document.querySelector('.tabs [data-t="send"]'); if (!b) return; let e = b.querySelector(".bdg"), n = pendN(); if (!n) { if (e) e.remove(); return; } if (!e) { e = document.createElement("i"); e.className = "bdg"; b.appendChild(e); } e.textContent = n; }
 async function poll() {
@@ -451,7 +452,7 @@ function card(it) {
     return `<div class="card r sv" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}</div><div class="saved-row"><span>${ic("check", "s")} ${esc(sv.meter)}${m ? " · " + esc(m.name) : ""}${sv.by ? `<small class="sby"> · บันทึกโดย ${esc(sv.by)}</small>` : ""}</span><b>${esc(sv.value != null ? sv.value : "")}</b></div></div></div>`;
   }
   if (it.status === "done" && !canEdit(it)) {
-    return `<div class="card r" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}${rmb}</div><div class="raw">อ่านได้: ${esc(r.suggest_text || r.text || "—")}</div><div class="msg warn">รอ ${esc(it.user)} หรือผู้ดูแลตรวจและบันทึก</div></div></div>`;
+    return `<div class="card r" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}${rmb}</div><div class="raw">อ่านได้: ${esc(r.suggest_text || r.text || "—")}</div><div class="msg warn">รอ ${esc(it.user)} หรือหัวหน้า/ผู้ดูแลตรวจและบันทึก</div></div></div>`;
   }
   if (it.status === "done") {
     const x = evalItem(it), mid = guess(it);
@@ -576,7 +577,7 @@ function openAcct() {
   if ($("#acctbg")) return;
   const el = document.createElement("div"); el.id = "acctbg"; el.className = "sheet-bg";
   const ini = esc((me.name || me.user || "?").charAt(0).toUpperCase()), adm = me.role === "admin";
-  el.innerHTML = `<div class="sheet"><div class="grab"></div><div class="ah"><span class="avatar big">${ini}</span><div><h3>${esc(me.name)}</h3><div class="sub" style="color:var(--mute)">${esc(me.user)} · ${adm ? "ผู้ดูแล" : "พนักงาน"}</div></div></div>
+  el.innerHTML = `<div class="sheet"><div class="grab"></div><div class="ah"><span class="avatar big">${ini}</span><div><h3>${esc(me.name)}</h3><div class="sub" style="color:var(--mute)">${esc(me.user)} · ${RL(me.role)}</div></div></div>
   <div class="sec-t" style="margin:18px 2px 6px"><span>ธีม</span></div>
   <div class="seg" id="sgt">${THEMES.map(t => `<button data-v="${t}" class="${theme === t ? "on" : ""}">${TN[t]}</button>`).join("")}</div>
   <div class="sec-t" style="margin:16px 2px 6px"><span>ภาษา</span></div>
@@ -624,7 +625,7 @@ async function adminView() {
 }
 function paintAdm() {
   const U = admUsers, pend = U.filter(u => u.status === "pending"), rest = U.filter(u => u.status !== "pending");
-  const urow = u => `<button class="urow2" data-u="${esc(u.user)}"><span class="avatar">${esc((u.name || u.user).charAt(0).toUpperCase())}</span><div class="un"><b>${esc(u.name)}</b><small>${esc(u.user)} · ${u.role === "admin" ? "ผู้ดูแล" : "พนักงาน"}${u.status === "disabled" ? " · ปิดบัญชี" : ""}</small></div>${ic("cr")}</button>`;
+  const urow = u => `<button class="urow2" data-u="${esc(u.user)}"><span class="avatar">${esc((u.name || u.user).charAt(0).toUpperCase())}</span><div class="un"><b>${esc(u.name)}</b><small>${esc(u.user)} · ${RL(u.role)}${u.status === "disabled" ? " · ปิดบัญชี" : ""}</small></div>${ic("cr")}</button>`;
   $("#body").innerHTML = `<div class="sec-t"><span>ผู้ใช้งาน</span><button class="btn sm" id="addu">${ic("users", "s")}เพิ่มผู้ใช้</button></div>
   ${pend.length ? `<div class="card"><div class="sec-t" style="margin:0 0 6px"><span>รออนุมัติ (${pend.length})</span></div>${pend.map(u => `<div class="urow"><div class="un"><b>${esc(u.name)}</b><small>${esc(u.user)}</small></div><div class="ub"><button class="btn sm" data-a="ok" data-u="${esc(u.user)}">อนุมัติ</button><button class="btn sec sm" data-a="del" data-u="${esc(u.user)}">ปฏิเสธ</button></div></div>`).join("")}</div>` : ""}
   <div class="card" style="padding:4px 10px">${rest.length ? rest.map(urow).join("") : '<div class="empty">ยังไม่มีผู้ใช้</div>'}</div><div id="sheet"></div>`;
@@ -644,17 +645,17 @@ function sheet(kind, code) {
     <label class="f">รหัสพนักงาน</label><input class="in" id="nu" placeholder="เช่น CH-1232" autocapitalize="characters">
     <label class="f">ชื่อที่แสดง</label><input class="in" id="nn" placeholder="ชื่อ-สกุล">
     <label class="f">รหัสผ่านเริ่มต้น (อย่างน้อย 6 ตัว)</label><input class="in" id="np" type="text" autocomplete="off">
-    <label class="chk"><input type="checkbox" id="nr">ให้สิทธิ์ผู้ดูแล</label>
+    <label class="f">ระดับ</label><select class="in" id="nr"><option value="user">พนักงาน</option><option value="lead">หัวหน้า</option><option value="admin">ผู้ดูแล</option></select>
     <div class="err" id="se"></div><div class="brow"><button class="btn sec" id="c">ยกเลิก</button><button class="btn" id="s">เพิ่ม</button></div></div></div>`;
-    $("#c").onclick = close; $("#s").onclick = () => act(() => api("addUser", { user: $("#nu").value, name: $("#nn").value, pass: $("#np").value, role: $("#nr").checked ? "admin" : "user" }), "เพิ่มผู้ใช้แล้ว");
+    $("#c").onclick = close; $("#s").onclick = () => act(() => api("addUser", { user: $("#nu").value, name: $("#nn").value, pass: $("#np").value, role: $("#nr").value }), "เพิ่มผู้ใช้แล้ว");
     return;
   }
-  el.innerHTML = `<div class="sheet-bg"><div class="sheet"><h3>${esc(u.name)}</h3><div class="sub" style="color:var(--mute);margin-bottom:8px">${esc(u.user)} · ${u.role === "admin" ? "ผู้ดูแล" : "พนักงาน"} · ${u.status === "active" ? "ใช้งานอยู่" : "ปิดบัญชี"}</div>
-  ${self ? '<div class="msg warn">นี่คือบัญชีของคุณ เปลี่ยนสิทธิ์/ปิด/ลบตัวเองไม่ได้</div>' : `<button class="btn sec" id="r" style="margin-bottom:8px">${u.role === "admin" ? "เปลี่ยนเป็นพนักงาน" : "ให้สิทธิ์ผู้ดูแล"}</button><button class="btn sec" id="d" style="margin-bottom:8px">${u.status === "active" ? "ปิดบัญชี" : "เปิดบัญชี"}</button>`}
+  el.innerHTML = `<div class="sheet-bg"><div class="sheet"><h3>${esc(u.name)}</h3><div class="sub" style="color:var(--mute);margin-bottom:8px">${esc(u.user)} · ${RL(u.role)} · ${u.status === "active" ? "ใช้งานอยู่" : "ปิดบัญชี"}</div>
+  ${self ? '<div class="msg warn">นี่คือบัญชีของคุณ เปลี่ยนสิทธิ์/ปิด/ลบตัวเองไม่ได้</div>' : `${["user", "lead", "admin"].filter(r => r !== u.role).map(r => `<button class="btn sec rr" data-r="${r}" style="margin-bottom:8px">เปลี่ยนเป็น${RL(r)}</button>`).join("")}<button class="btn sec" id="d" style="margin-bottom:8px">${u.status === "active" ? "ปิดบัญชี" : "เปิดบัญชี"}</button>`}
   <button class="btn sec" id="p" style="margin-bottom:8px">ตั้งรหัสผ่านใหม่</button>${self ? "" : '<button class="btn" id="x" style="background:var(--bad);margin-bottom:8px">ลบผู้ใช้</button>'}
   <div class="err" id="se"></div><button class="btn sec" id="c">ปิด</button></div></div>`;
   $("#c").onclick = close;
-  if ($("#r")) $("#r").onclick = () => act(() => api("setUser", { target: u.user, role: u.role === "admin" ? "user" : "admin" }), "เปลี่ยนสิทธิ์แล้ว");
+  document.querySelectorAll(".rr").forEach(b => b.onclick = () => act(() => api("setUser", { target: u.user, role: b.dataset.r }), "เปลี่ยนสิทธิ์แล้ว"));
   if ($("#d")) $("#d").onclick = () => act(() => api("setUser", { target: u.user, status: u.status === "active" ? "disabled" : "active" }), "บันทึกแล้ว");
   if ($("#x")) $("#x").onclick = () => { if (confirm("ลบ " + u.user + " ถาวร? (รูปและค่าที่เคยบันทึกยังอยู่)")) act(() => api("delUser", { target: u.user }), "ลบแล้ว"); };
   $("#p").onclick = () => { const pw = prompt("รหัสผ่านใหม่ของ " + u.user + " (อย่างน้อย 6 ตัว)"); if (pw) act(() => api("resetPw", { target: u.user, pass: pw }), "ตั้งรหัสผ่านใหม่แล้ว"); };
