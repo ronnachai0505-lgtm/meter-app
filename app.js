@@ -109,7 +109,9 @@ async function refresh() { const j = await api("list", { sig: listSig }); wk = j
 /* ทุกคนเห็นรูปของทุกคนร่วมกัน: ดึงรายการใหม่เป็นระยะ (5 วิ ถ้ามีรูปกำลังอ่าน, ไม่เช่นนั้น 15 วิ) แล้ววาดใหม่เฉพาะเมื่อมีอะไรเปลี่ยน */
 let sig = "", ownF = ls.get("mown") || "all";
 const sigOf = () => items.map(i => i.id + i.status).join(",");
-const vis = () => ownF === "me" && me ? items.filter(i => i.user === me.user) : items;
+let viewDay = today();
+const dayItems = () => items.filter(i => i.date === viewDay);
+const vis = () => ownF === "me" && me ? dayItems().filter(i => i.user === me.user) : dayItems();
 const pendN = () => items.filter(i => i.status === "done" || i.status === "error").length;
 function badge() { const b = document.querySelector('.tabs [data-t="send"]'); if (!b) return; let e = b.querySelector(".bdg"), n = pendN(); if (!n) { if (e) e.remove(); return; } if (!e) { e = document.createElement("i"); e.className = "bdg"; b.appendChild(e); } e.textContent = n; }
 async function poll() {
@@ -348,11 +350,12 @@ function paintSum() {
 }
 function sendView() {
   $("#body").innerHTML = `<div id="hero"></div>
-  <div class="card"><div class="drow"><span>วันที่ในรูป</span><input class="in" type="date" id="dt" value="${today()}" style="height:44px"></div>
+  <div class="card"><div class="drow"><span>วันที่ในรูป</span><input class="in" type="date" id="dt" value="${viewDay}" style="height:44px"></div>
   <div class="up" id="drop">${ic("up", "big")}<b>ถ่ายรูป / เลือกรูปมิเตอร์</b><div class="hint">เลือกได้หลายรูปพร้อมกัน หรือลากมาวางที่นี่</div>
   <input type="file" id="f" accept="image/&#42;" multiple hidden><button class="btn sm" id="pick" style="margin:0 auto">${ic("camera", "s")}เลือกรูป</button></div>
   <div class="err" id="ue"></div><div class="hint" id="prog" style="color:var(--mute);font-size:.85rem"></div></div>
   <div class="smode" id="own"></div><div class="flt" id="flt"></div><div id="list"></div>`;
+  $("#dt").onchange = e => { viewDay = e.target.value || today(); paintItems(); };
   $("#pick").onclick = () => $("#f").click(); $("#f").onchange = e => upload([...e.target.files]);
   const d = $("#drop"); d.ondragover = e => { e.preventDefault(); d.classList.add("on"); }; d.ondragleave = () => d.classList.remove("on");
   d.ondrop = e => { e.preventDefault(); d.classList.remove("on"); upload([...e.dataTransfer.files]); };
@@ -440,7 +443,7 @@ function card(it) {
   const r = it.result || {};
   const dx = it.status === "done" ? evalItem(it) : null, rdy = dx && dx.can;
   const th = `<img class="th" data-img="${it.id}" src="${img[it.id] || ""}" alt="">`;
-  const meta = `${rdy ? `<input type="checkbox" class="sel" ${it.sel ? "checked" : ""}>` : ""}<span class="st ${rdy ? "ready" : it.status === "done" ? "chk" : it.status}">${rdy ? "พร้อมบันทึก" : it.status === "done" ? "รอยืนยัน" : (SN[it.status] || it.status)}</span><span class="fn"><b class="by${it.user === me.user ? " me" : ""}">${it.user === me.user ? "คุณ" : esc(it.user)}</b> · ${esc(it.file)}</span>`;
+  const meta = `${rdy ? `<input type="checkbox" class="sel" ${it.sel ? "checked" : ""}>` : ""}<span class="st ${rdy ? "ready" : it.status === "done" ? "chk" : it.status}">${rdy ? "พร้อมบันทึก" : it.status === "done" ? "รอยืนยัน" : (SN[it.status] || it.status)}</span><span class="fn"><b class="by${it.user === me.user ? " me" : ""}">${it.user === me.user ? "คุณ" : esc(it.user)}</b> · ${esc(dmy(it.date).slice(0, 5))} · ${esc(it.file)}</span>`;
   const rmb = it.user === me.user || me.role === "admin" ? `<button class="x rm" title="ลบรูป">${ic("trash", "s")}</button>` : "";
   if (it.status === "saved") {
     const sv = it.saved || { meter: r.label || "", value: it.val }, m = mById(sv.meter);
@@ -460,8 +463,8 @@ const isReady = i => i.status === "done" && evalItem(i).can;
 const FL = { check: i => (i.status === "done" && !isReady(i)) || i.status === "error", ready: isReady, saved: i => i.status === "saved", all: () => true };
 const FT = [["check", "รอยืนยัน"], ["ready", "พร้อมบันทึก"], ["saved", "บันทึกแล้ว"], ["all", "ทั้งหมด"]];
 function paintFlt() {
-  const mineN = items.filter(i => i.user === me.user).length;
-  $("#own").innerHTML = `<button data-o="all" class="${ownF === "all" ? "on" : ""}">ทุกคน ${items.length}</button><button data-o="me" class="${ownF === "me" ? "on" : ""}">ของฉัน ${mineN}</button>`;
+  const mineN = dayItems().filter(i => i.user === me.user).length;
+  $("#own").innerHTML = `<button data-o="all" class="${ownF === "all" ? "on" : ""}">ทุกคน ${dayItems().length}</button><button data-o="me" class="${ownF === "me" ? "on" : ""}">ของฉัน ${mineN}</button>`;
   document.querySelectorAll("#own button").forEach(b => b.onclick = () => { ownF = b.dataset.o; ls.set("mown", ownF); paintItems(); });
   $("#flt").innerHTML = FT.map(([k, t]) => `<button class="${flt === k ? "on" : ""}" data-k="${k}">${t} ${vis().filter(FL[k]).length}</button>`).join("");
   document.querySelectorAll("#flt button").forEach(b => b.onclick = () => { flt = b.dataset.k; paintItems(); });
@@ -472,7 +475,8 @@ function paintItems() {
   const ord = { done: 0, error: 1, reading: 2, waiting: 3, saved: 4 };
   const list = vis().filter(FL[flt]).sort((a, b) => (ord[a.status] - ord[b.status]) || (guess(a) > guess(b) ? 1 : -1));
   paintFlt();
-  L.innerHTML = list.length ? list.map(card).join("") : '<div class="empty">ไม่มีรายการ</div>';
+  const oth = items.filter(i => i.date !== viewDay && i.status !== "saved").length;
+  L.innerHTML = (list.length ? list.map(card).join("") : '<div class="empty">ไม่มีรายการของวันที่ ' + dmy(viewDay) + '</div>') + (oth ? `<div class="hint" style="text-align:center;margin:10px 0">มีรายการค้างของวันอื่น ${oth} รูป (เปลี่ยนวันที่ด้านบนเพื่อดู)</div>` : "");
   list.forEach(wire); paintHero(); paintBar();
 }
 function paintHero() {
