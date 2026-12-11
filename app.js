@@ -245,63 +245,80 @@ function paintMonth() {
     }
     try { await navigator.clipboard.writeText(L.join("\n")); toast("คัดลอกแล้ว " + (L.length - 1) + " แถว"); } catch (e) { toast("คัดลอกไม่ได้", 1); }
   };
-  $("#xm").onclick = () => { if (!filled) return toast("ยังไม่มีค่าให้ส่งออก", 1); try { exportMonth(M); } catch (e) { toast("ส่งออกไม่ได้: " + e.message, 1); } };
+  $("#xm").onclick = () => { if (!filled) return toast("ยังไม่มีค่าให้ส่งออก", 1); loadTpl().then(T => exportMonth(M, T)).catch(e => toast("ส่งออกไม่ได้: " + e.message, 1)); };
   const cur = document.querySelector("th.td"); if (cur) { const g = document.querySelector(".mgrid"); g.scrollLeft = Math.max(0, cur.offsetLeft - g.clientWidth / 2); }
 }
-function exportMonth(M) {
-  const RW = M.j.rows; // ลำดับแถวตามทะเบียนมิเตอร์ = ลำดับเดียวกับ Table ในไฟล์จริง
+function loadTpl() {
+  if (window.METER_TPL) return Promise.resolve(window.METER_TPL);
+  return new Promise((ok, no) => { const s = document.createElement("script"); s.src = "tpl.js?v=43"; s.onload = () => window.METER_TPL ? ok(window.METER_TPL) : no(new Error("ไม่พบแม่แบบไฟล์")); s.onerror = () => no(new Error("โหลดแม่แบบไฟล์ไม่ได้ (ต้องต่อเน็ตครั้งแรก)")); document.head.appendChild(s); });
+}
+/* ส่งออกเป็นไฟล์เดียวกับต้นแบบ: ฟอนต์ สี ขนาดคอลัมน์ กราฟ เงื่อนไขสี มาจากแม่แบบ (tpl.js) ส่วนข้อมูลและสูตรสร้างใหม่ตามเดือน */
+function exportMonth(M, T) {
   const X = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const col = n => { let s = ""; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
   const ser = d => Math.round((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 864e5);
-  const S = (ref, v, st) => `<c r="${ref}" t="inlineStr"${st ? ` s="${st}"` : ""}><is><t xml:space="preserve">${X(v)}</t></is></c>`;
-  const N = (ref, v, st) => `<c r="${ref}"${st ? ` s="${st}"` : ""}><v>${v}</v></c>`;
-  const F = (ref, f, v, st, arr) => { const ft = `<f${arr ? ` t="array" ref="${ref}"` : ""}>${X(f)}</f>`, a = st ? ` s="${st}"` : ""; return typeof v === "number" ? `<c r="${ref}"${a}>${ft}<v>${v}</v></c>` : `<c r="${ref}"${a} t="str">${ft}<v>${X(v || "")}</v></c>`; };
-  const row = (r, cells) => `<row r="${r}">${cells.join("")}</row>`;
-  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', HD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-  const view = (x, y, tl) => `<sheetViews><sheetView workbookViewId="0"><pane${x ? ` xSplit="${x}"` : ""} ySplit="${y}" topLeftCell="${tl}" activePane="${x ? "bottomRight" : "bottomLeft"}" state="frozen"/></sheetView></sheetViews>`;
-  const cols = a => "<cols>" + a.map(([mn, mx, w]) => `<col min="${mn}" max="${mx}" width="${w}" customWidth="1"/>`).join("") + "</cols>";
-  const mo = Number(M.j.month.slice(5)), T1 = `Table ${mo}`, T1q = `'${T1}'`, D2 = "每日消耗", D3 = "部门汇总", nd = M.nd, R = RW.length;
-  const typ = t => t === "Gas" ? "GAS" : t;
+  const mo = Number(M.j.month.slice(5)), T1 = `Table ${mo}`, T1q = `'${T1}'`, D2 = "每日消耗", D3 = "部门汇总", nd = M.nd, typ = t => t === "Gas" ? "GAS" : t;
+  const sc = r => /^MDB-\d+$/.test(r.id) ? 1000 : 1; // MDB-01..03 ในไฟล์จริงเก็บเป็น kWh (ชีทแอปเก็บหาร 1000)
+  const byId = M.byId, RW = T.order.map(id => byId[id]).filter(Boolean).concat(M.rows.filter(r => !T.order.includes(r.id)));
+  const NUM = (v, f) => +(v * f).toFixed(3);
+  // cells[sheet][row][col] = {k:"s"|"n"|"f", v, f, a}
+  const C = { 1: {}, 2: {}, 3: {} };
+  const put = (n, ref, o) => { const m = /^([A-Z]+)(\d+)$/.exec(ref), c = m[1].split("").reduce((s, ch) => s * 26 + ch.charCodeAt(0) - 64, 0), r = +m[2]; ((C[n][r] = C[n][r] || {})[c] = o); };
+  const S = (n, ref, v) => put(n, ref, { k: "s", v }), N = (n, ref, v) => put(n, ref, { k: "n", v }), F = (n, ref, f, v, arr) => put(n, ref, { k: "f", f, v, a: arr });
   // ชีท 1: เลขมิเตอร์สะสม
-  let s1 = [row(1, [S("A1", "损耗物", 1), S("B1", "编号", 1)].concat(M.dates.map((d, i) => N(col(3 + i) + "1", ser(d), 2))))];
-  RW.forEach((r, k) => s1.push(row(k + 2, [S("A" + (k + 2), typ(r.type)), S("B" + (k + 2), r.name)].concat(M.dates.map((d, i) => { const v = M.rd(r, d); return v == null ? "" : N(col(3 + i) + (k + 2), v); })))));
-  const sh1 = `${HD}<worksheet ${NS}>${view(2, 1, "C2")}${cols([[1, 1, 13], [2, 2, 40], [3, 3 + nd, 13.8]])}<sheetData>${s1.join("")}</sheetData></worksheet>`;
+  S(1, "A1", "损耗物"); S(1, "B1", "编号"); M.dates.forEach((d, i) => N(1, col(3 + i) + "1", ser(d)));
+  RW.forEach((r, k) => { const rr = k + 2; S(1, "A" + rr, typ(r.type)); S(1, "B" + rr, r.name); M.dates.forEach((d, i) => { const v = M.rd(r, d); if (v != null) N(1, col(3 + i) + rr, NUM(v, sc(r))); }); });
   // ชีท 2: ใช้ไปรายวัน (สูตร)
-  let s2 = [row(1, [S("A1", "损耗物", 1), S("B1", "编号", 1)].concat(M.days.map((d, i) => F(col(3 + i) + "1", `${T1q}!${col(3 + i)}1`, ser(d), 2))))];
-  RW.forEach((r, k) => { const rr = k + 2; s2.push(row(rr, [S("A" + rr, typ(r.type)), S("B" + rr, r.name)].concat(M.days.map((d, i) => { const a = `${T1q}!${col(3 + i)}${rr}`, b = `${T1q}!${col(4 + i)}${rr}`, u = M.use(r, i); return F(col(3 + i) + rr, `IF(OR(${a}="",${b}=""),"",${b}-${a})`, u == null ? "" : u); })))); });
-  const sh2 = `${HD}<worksheet ${NS}>${view(2, 1, "C2")}${cols([[1, 1, 13], [2, 2, 42], [3, 2 + nd, 12.5]])}<sheetData>${s2.join("")}</sheetData></worksheet>`;
+  S(2, "A1", "损耗物"); S(2, "B1", "编号"); M.days.forEach((d, i) => F(2, col(3 + i) + "1", `${T1q}!${col(3 + i)}1`, ser(d)));
+  RW.forEach((r, k) => { const rr = k + 2; S(2, "A" + rr, typ(r.type)); S(2, "B" + rr, r.name); M.days.forEach((d, i) => { const a = `${T1q}!${col(3 + i)}${rr}`, b = `${T1q}!${col(4 + i)}${rr}`, u = M.use(r, i); F(2, col(3 + i) + rr, `IF(OR(${a}="",${b}=""),"",${b}-${a})`, u == null ? "" : NUM(u, sc(r))); }); });
   // ชีท 3: สรุปหน่วยงาน
   const rowOf = id => RW.findIndex(r => r.id === id) + 2;
-  let s3 = [row(1, [S("A1", "水、电、气日消耗汇总表", 3)]), row(2, [S("A2", "             日期\n区域", 4)].concat(M.days.map((d, i) => F(col(13 + i) + "2", `${D2}!${col(3 + i)}1`, ser(d), 2))))];
-  let rr = 3; const totals = {};
+  S(3, "A1", "水、电、气日消耗汇总表"); S(3, "A2", "             日期\n区域"); M.days.forEach((d, i) => F(3, col(13 + i) + "2", `${D2}!${col(3 + i)}1`, ser(d)));
+  let rr = 3;
   M.depts.forEach(g => {
-    s3.push(row(rr++, [S("A" + (rr - 1), UNITS[g.t], 5)])); const first = rr;
+    S(3, "A" + rr, UNITS[g.t]); rr++; const first = rr;
     g.areas.forEach(a => {
-      const names = a.ids.map(id => M.byId[id] && M.byId[id].name).filter(Boolean);
-      s3.push(row(rr, [S("A" + rr, a.nm)].concat(names.map((n, k) => S(col(2 + k) + rr, n)), M.days.map((d, i) => {
-        const c = col(3 + i), inner = `SUM(SUMIF(${D2}!$B:$B,${D3}!$B${rr}:$L${rr},${D2}!${c}:${c}))`, v = a.vals[i];
-        return g.t === "Water" ? F(col(13 + i) + rr, `IF(${inner}=0,"",${inner})`, v === 0 ? "" : v, 6, true) : F(col(13 + i) + rr, inner, v, 6, true);
-      })))); rr++;
+      S(3, "A" + rr, a.nm); a.ids.map(id => byId[id] && byId[id].name).filter(Boolean).forEach((n, k) => S(3, col(2 + k) + rr, n));
+      M.days.forEach((d, i) => { const c = col(3 + i), inner = `SUM(SUMIF(${D2}!$B:$B,${D3}!$B${rr}:$L${rr},${D2}!${c}:${c}))`, v = a.vals[i]; g.t === "Water" ? F(3, col(13 + i) + rr, `IF(${inner}=0,"",${inner})`, v === 0 ? "" : v, true) : F(3, col(13 + i) + rr, inner, v, true); });
+      rr++;
     });
-    const last = rr - 1;
-    s3.push(row(rr, [S("A" + rr, "Total", 5)].concat(M.days.map((d, i) => {
-      const c = col(3 + i), ref = col(13 + i) + rr, v = g.tot.vals[i];
-      return g.t === "Water" ? F(ref, `IF(${D2}!${c}${rowOf("Water01")}=0,"",${D2}!${c}${rowOf("Water01")})`, v === 0 ? "" : v, 6) : g.t === "Gas" ? F(ref, `${D2}!${c}${rowOf("Gas01")}`, v, 6) : F(ref, `SUM(${col(13 + i)}${first}:${col(13 + i)}${last})`, v, 6);
-    })))); rr++;
+    const last = rr - 1; S(3, "A" + rr, "Total");
+    M.days.forEach((d, i) => { const c = col(3 + i), ref = col(13 + i) + rr, v = g.tot.vals[i]; g.t === "Water" ? F(3, ref, `IF(${D2}!${c}${rowOf("Water01")}=0,"",${D2}!${c}${rowOf("Water01")})`, v === 0 ? "" : v) : g.t === "Gas" ? F(3, ref, `${D2}!${c}${rowOf("Gas01")}`, v) : F(3, ref, `SUM(${col(13 + i)}${first}:${col(13 + i)}${last})`, v); });
+    rr++;
   });
-  const sh3 = `${HD}<worksheet ${NS}>${view(1, 2, "B3")}${cols([[1, 1, 20], [2, 12, 30], [13, 12 + nd, 12.5]])}<sheetData>${s3.join("")}</sheetData></worksheet>`;
-  const files = [
-    { name: "[Content_Types].xml", data: `${HD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${[1, 2, 3].map(i => `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
-    { name: "_rels/.rels", data: `${HD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
-    { name: "xl/workbook.xml", data: `${HD}<workbook ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${X(T1)}" sheetId="1" r:id="rId1"/><sheet name="${D2}" sheetId="2" r:id="rId2"/><sheet name="${D3}" sheetId="3" r:id="rId3"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` },
-    { name: "xl/_rels/workbook.xml.rels", data: `${HD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${[1, 2, 3].map(i => `<Relationship Id="rId${i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i}.xml"/>`).join("")}<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
-    { name: "xl/styles.xml", data: `${HD}<styleSheet ${NS}><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="14" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>` },
-    { name: "xl/worksheets/sheet1.xml", data: sh1 }, { name: "xl/worksheets/sheet2.xml", data: sh2 }, { name: "xl/worksheets/sheet3.xml", data: sh3 }
-  ];
+  // ประกอบชีท: สไตล์/ความสูงแถว/ความกว้างคอลัมน์ จากแม่แบบ
+  const limit = { 1: 3 + nd, 2: 2 + nd, 3: 12 + nd };
+  const cellX = (n, r, c, o, st) => {
+    const ref = col(c) + r, a = st ? ` s="${st}"` : "";
+    if (!o) return st ? `<c r="${ref}"${a}/>` : "";
+    if (o.k === "s") return `<c r="${ref}"${a} t="inlineStr"><is><t xml:space="preserve">${X(o.v)}</t></is></c>`;
+    if (o.k === "n") return `<c r="${ref}"${a}><v>${o.v}</v></c>`;
+    const ft = `<f${o.a ? ` t="array" ref="${ref}"` : ""}>${X(o.f)}</f>`;
+    return typeof o.v === "number" ? `<c r="${ref}"${a}>${ft}<v>${o.v}</v></c>` : `<c r="${ref}"${a} t="str">${ft}<v>${X(o.v || "")}</v></c>`;
+  };
+  const sheet = n => {
+    const sh = T.sheets[n], defs = {}; sh.rows.forEach(x => defs[x[0]] = x);
+    const maxr = Math.max(...sh.rows.map(x => x[0]), ...Object.keys(C[n]).map(Number)), maxc = Math.max(...Object.values(C[n]).flatMap(o => Object.keys(o).map(Number)));
+    let sd = "";
+    for (let r = 1; r <= maxr; r++) {
+      const d = defs[r], cs = C[n][r] || {}, st = []; if (d) d[2].forEach(([s, k]) => { for (let i = 0; i < k; i++) st.push(s); });
+      let cells = ""; const top = Math.max(st.length, ...Object.keys(cs).map(Number), 0);
+      for (let c = 1; c <= top; c++) { const o = cs[c]; if (!o && c > limit[n]) continue; cells += cellX(n, r, c, o, st[c - 1] || 0); }
+      if (cells || d) sd += `<row r="${r}"${d && d[1] ? " " + d[1] : ""}>${cells}</row>`;
+    }
+    return sh.head.replace("@DIM@", `A1:${col(Math.max(maxc, limit[n]))}${maxr}`) + "<sheetData>" + sd + "</sheetData>" + sh.tail;
+  };
+  const lastCol = col(12 + nd);
+  const chart = x => x.replace(/<c:numCache>[\s\S]*?<\/c:numCache>/g, "").replace(/<c:strCache>[\s\S]*?<\/c:strCache>/g, "").replace(/\$U\$/g, "$" + lastCol + "$");
+  const HD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const files = [];
+  Object.keys(T.files).forEach(p => files.push({ name: p, data: /^xl\/charts\/chart\d\.xml$/.test(p) ? chart(T.files[p]) : T.files[p] }));
+  files.push({ name: "xl/workbook.xml", data: `${HD}<workbook ${NS}><bookViews><workbookView xWindow="-108" yWindow="-108" windowWidth="23256" windowHeight="12456" activeTab="2"/></bookViews><sheets><sheet name="${X(T1)}" sheetId="2" r:id="rId1"/><sheet name="${D2}" sheetId="7" r:id="rId2"/><sheet name="${D3}" sheetId="8" r:id="rId3"/></sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="2">${D3}!$A$1:$Q$18</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` });
+  [1, 2, 3].forEach(n => files.push({ name: `xl/worksheets/sheet${n}.xml`, data: sheet(n) }));
   const mn = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][mo - 1];
   const url = URL.createObjectURL(zipStore(files)), el = document.createElement("a");
   el.href = url; el.download = `Meter ${mn} ${M.j.month.slice(0, 4)}.xlsx`; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
-  toast("ส่งออก Excel แล้ว 3 ชีท");
+  toast("ส่งออก Excel แล้ว 3 ชีท พร้อมกราฟ");
 }
 let sumOpen = {}; try { sumOpen = JSON.parse(ls.get("msumopen") || "{}"); } catch (e) {}
 const isOpen = t => sumOpen[t] !== false;
