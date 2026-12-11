@@ -164,7 +164,7 @@ function homeView() {
   else api("summary", { date: today() }).then(j => { homeCnt = { t: Date.now(), d: today(), txt: `${j.rows.filter(r => r.cur).length}/${j.rows.length} มิเตอร์ที่จดวันนี้` }; setChip(homeCnt.txt); }).catch(() => {});
 }
 const dmy = d => { const p = String(d).split("-"); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : d; };
-let sumDate = "", sumData = null;
+let sumDate = "", sumData = null, sumMiss = false;
 const shiftD = (d, n) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 async function dayView(fresh) {
   if (!sumDate) sumDate = today();
@@ -204,7 +204,7 @@ function monthModel(j) {
 function sumView() {
   $("#barbox").innerHTML = "";
   $("#body").innerHTML = `<div class="smode">${[["day", "วัน"], ["month", "เดือน"], ["dept", "หน่วยงาน"]].map(([k, l]) => `<button data-m="${k}" class="${sumMode === k ? "on" : ""}">${l}</button>`).join("")}</div><div id="sumhost"></div>`;
-  $("#body").classList.toggle("wide", sumMode !== "day");
+  $("#body").classList.toggle("wide", true);
   document.querySelectorAll(".smode button").forEach(b => b.onclick = () => { sumMode = b.dataset.m; ls.set("msummode", sumMode); sumView(); });
   if (sumMode === "day") dayView(); else monthView();
 }
@@ -246,7 +246,7 @@ function paintMonth() {
           }
           return `<td class="${cls}"${attr}>${txt}</td>`;
         }).join("");
-        rows += `<tr><td class="c0">${esc(String(r.name).replace(/\s+/g, " "))}</td>${cells}${use ? `<td class="sm">${n ? fmtN(r3(sum)) : "–"}</td>` : ""}</tr>`;
+        rows += `<tr><td class="c0" title="${esc(String(r.name).replace(/\s+/g, " "))}">${esc(r.id)}</td>${cells}${use ? `<td class="sm">${n ? fmtN(r3(sum)) : "–"}</td>` : ""}</tr>`;
       });
     });
   }
@@ -407,14 +407,17 @@ function paintSum() {
   const j = sumData, n = j.rows.filter(r => r.cur).length, grp = {};
   j.rows.forEach(r => (grp[r.type] = grp[r.type] || []).push(r));
   const miss = j.rows.length - n, types = ["Electricity", "Water", "Gas"].filter(t => grp[t]);
-  let h = `<div class="hero sumhero"><div style="position:relative;z-index:1"><div class="eyebrow">สรุปเลขมิเตอร์ วันที่</div><h2 style="margin:2px 0 8px">${dmy(j.date)}</h2><div class="chips"><span class="chip">บันทึกแล้ว ${n}/${j.rows.length}</span>${miss ? `<span class="chip">ยังไม่มี ${miss}</span>` : ""}</div></div>
+  let h = `<div class="hero sumhero"><div style="position:relative;z-index:1"><div class="eyebrow">สรุปเลขมิเตอร์ วันที่</div><h2 style="margin:2px 0 8px">${dmy(j.date)}</h2><div class="chips"><span class="chip">บันทึกแล้ว ${n}/${j.rows.length}</span>${miss ? `<button class="chip" id="fm" style="${sumMiss ? "background:#fff;color:#b45309" : ""}">${sumMiss ? "แสดงทั้งหมด" : "ดูเฉพาะที่ยังไม่มี " + miss}</button>` : ""}</div></div>
   <div class="hb-row"><button class="hb" id="cp">${ic("copy", "s")}คัดลอก</button><button class="hb" id="xl">${ic("dl", "s")}Export Excel</button></div></div>
   <div class="mnote" style="margin:0 0 8px">ใช้ไปของวัน = เลขวันถัดไป − เลขวันนี้ (สูตรเดียวกับไฟล์ 每日消耗)</div><div class="tools"><button id="tg">${types.every(isOpen) ? "ย่อทั้งหมด" : "ขยายทั้งหมด"}</button></div>`;
   types.forEach(t => { const open = isOpen(t); h += `<button class="gh${open ? "" : " shut"}" data-g="${t}"><span class="l">${ic("cd", "s")}${t}</span><span class="cnt">${grp[t].filter(r => r.cur).length}/${grp[t].length}</span></button>` + (open ? `<div class="card" style="padding:4px 12px;margin-top:0">` +
-    grp[t].map(r => { const nx = r.next && r.next.date === shiftD(j.date, 1) ? r.next : null, used = r.cur && nx ? +(nx.value - r.cur.value).toFixed(3) : null; return `<div class="srow${r.cur ? "" : " miss"}"><div class="sn">${esc(r.name)}${r.cur ? `<small>${esc(r.cur.who)}${used != null ? ` · ใช้ไป ${used}${used < 0 ? " ⚠ ติดลบ ตรวจเลข" : ""}` : " · รอเลขวันถัดไป"}</small>` : "<small>ยังไม่มีค่า</small>"}</div><b>${r.cur ? r.cur.value : "—"}</b></div>`; }).join("") + "</div>" : ""); });
+    `<div class="sgrid">` + grp[t].filter(r => !sumMiss || !r.cur).map(r => { const nx = r.next && r.next.date === shiftD(j.date, 1) ? r.next : null, used = r.cur && nx ? +(nx.value - r.cur.value).toFixed(3) : null, nm = String(r.name).replace(/\s+/g, " "), rest = nm.startsWith(r.id) ? nm.slice(r.id.length).trim() : nm;
+      const sub = r.cur ? (used != null ? `<span class="${used < 0 ? "bad" : "use"}">ใช้ไป ${used}${used < 0 ? " ⚠ ตรวจเลข" : ""}</span>` : '<span class="wt">รอเลขวันถัดไป</span>') + ` · ${esc(r.cur.who)}` : "ยังไม่มีค่า";
+      return `<div class="srow${r.cur ? "" : " miss"}"><div class="sn"><div class="sl"><span class="sid">${esc(r.id)}</span><span class="snm">${esc(rest)}</span></div><small>${sub}</small></div><b>${r.cur ? r.cur.value : "—"}</b></div>`; }).join("") + "</div></div>" : ""); });
   $("#sumbody").innerHTML = h;
   const save = () => ls.set("msumopen", JSON.stringify(sumOpen));
   document.querySelectorAll(".gh").forEach(b => b.onclick = () => { sumOpen[b.dataset.g] = !isOpen(b.dataset.g); save(); paintSum(); });
+  if ($("#fm")) $("#fm").onclick = () => { sumMiss = !sumMiss; paintSum(); };
   $("#tg").onclick = () => { const o = !types.every(isOpen); types.forEach(t => sumOpen[t] = o); save(); paintSum(); };
   $("#xl").onclick = () => { if (!n) return toast("ยังไม่มีค่าให้ส่งออก", 1); try { exportXlsx(j); } catch (e) { toast("ส่งออกไม่ได้: " + e.message, 1); } };
   $("#cp").onclick = async () => { const tsv = ["ประเภทมิเตอร์\tชื่อมิเตอร์\tวันที่\tเลขมิเตอร์"].concat(j.rows.filter(r => r.cur).map(r => [r.type, r.name, dmy(j.date), r.cur.value].join("\t"))).join("\n"); try { await navigator.clipboard.writeText(tsv); toast("คัดลอกแล้ว " + n + " แถว"); } catch (e) { toast("คัดลอกไม่ได้", 1); } };

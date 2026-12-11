@@ -215,3 +215,12 @@ label.f{font-size:.78rem;text-transform:none;letter-spacing:.01em;margin:14px 2p
 .clist{max-height:42vh;overflow:auto;margin:4px 0 10px}.crow{display:flex;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:1px solid var(--line);font-size:.9rem}.crow .bad{color:var(--bad)}
 
 .acts{display:flex;gap:8px;flex:none;align-items:center}.acts .btn.sm{white-space:nowrap;padding:0 12px;font-size:.85rem}.sec-t>span:first-child{min-width:0}
+
+.mt .c0{min-width:84px;max-width:110px;padding-right:6px}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));column-gap:28px}
+.srow{padding:6px 0}.srow .sn{display:block}.srow .sid{font-weight:800;margin-right:6px}.srow .snm{color:var(--mute);font-weight:500;font-size:.8rem}
+.srow small{margin-top:1px}.srow small .use{color:var(--ok,#15803d);font-weight:600}.srow small .bad{color:var(--bad);font-weight:700}.srow small .wt{opacity:.8}
+.sumhero{padding:12px 16px!important}.sumhero h2{font-size:1.25rem}.sumhero .hb-row{margin-top:10px!important}
+.gh{margin:12px 2px 4px!important;padding:6px 4px!important}
+.srow .sl{display:flex;gap:6px;align-items:baseline;min-width:0}.srow .sid{flex:none;margin-right:0}.srow .snm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.srow .sn{min-width:0;flex:1}
+.mt tr.mg .c0{max-width:none;overflow:visible}.mt tr.mg .c0{white-space:nowrap}
