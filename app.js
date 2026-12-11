@@ -103,7 +103,7 @@ let flt = "check";
 const MANUAL_MS = 120000;
 function sentMs(s) { s = String(s || ""); let t = Date.parse(s.replace(" ", "T")); if (isNaN(t)) t = Date.parse(s); return t; }
 function stale(i) { const t = sentMs(i.sent); return (i.status === "waiting" || i.status === "reading") && !isNaN(t) && Date.now() - t > MANUAL_MS; }
-function setItems(list) { const old = {}; items.forEach(i => old[i.id] = i); items = list.map(i => { i.date = nd(i.date); if (!wk.online && stale(i)) { i.status = "done"; i.manual = true; i.result = i.result || {}; } const o = old[i.id]; if (o && i.status === "done") { i.pick = o.pick; i.val = o.val; i.dup = o.dup; i.sel = o.sel; i.ack = o.ack; } return i; }); schedule(); }
+function setItems(list) { const old = {}; items.forEach(i => old[i.id] = i); items = list.map(i => { i.date = nd(i.date); if (!wk.online && stale(i)) { i.status = "done"; i.manual = true; i.result = i.result || {}; } const o = old[i.id]; if (o) i.dsel = o.dsel; if (o && i.status === "done") { i.pick = o.pick; i.val = o.val; i.dup = o.dup; i.sel = o.sel; i.ack = o.ack; } return i; }); schedule(); }
 let listSig = "";
 async function refresh() { const j = await api("list", { sig: listSig }); wk = j.worker || wk; if (j.same) { if (!wk.online) setItems(items); else schedule(); return; } listSig = j.sig || ""; setItems(j.items); snap(); }
 /* ทุกคนเห็นรูปของทุกคนร่วมกัน: ดึงรายการใหม่เป็นระยะ (5 วิ ถ้ามีรูปกำลังอ่าน, ไม่เช่นนั้น 15 วิ) แล้ววาดใหม่เฉพาะเมื่อมีอะไรเปลี่ยน */
