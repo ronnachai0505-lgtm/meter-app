@@ -224,3 +224,6 @@ label.f{font-size:.78rem;text-transform:none;letter-spacing:.01em;margin:14px 2p
 .gh{margin:12px 2px 4px!important;padding:6px 4px!important}
 .srow .sl{display:flex;gap:6px;align-items:baseline;min-width:0}.srow .sid{flex:none;margin-right:0}.srow .snm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.srow .sn{min-width:0;flex:1}
 .mt tr.mg .c0{max-width:none;overflow:visible}.mt tr.mg .c0{white-space:nowrap}
+
+.nmt{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:8px;background:color-mix(in srgb,var(--brand) 14%,var(--surface));color:var(--brandDeep,var(--brand));font-weight:700;font-size:.74rem;border:1px solid color-mix(in srgb,var(--brand) 30%,transparent);cursor:pointer;white-space:nowrap}.nmt .nmi{opacity:.7}
+.mt.full .c0{min-width:200px;max-width:260px;overflow:hidden;text-overflow:ellipsis}

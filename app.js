@@ -183,7 +183,7 @@ const DEPTS = {
     ["Packing in", ["DB-22", "DB-23"]], ["Packing out", ["DB-20", "DB-35"]], ["Office", ["DB-03", "DB-28", "DB-29", "DB-31", "DB-32", "DB-33"]], ["Warehouse", ["DB-10", "DB-26"]]]
 };
 const UNITS = { Water: "Water(L)", Gas: "Gas(m3)", Electricity: "Electricity(kw/h)" };
-let medit = false, mchg = {};
+let medit = false, mchg = {}, mfull = ls.get("mfull") === "1";
 let sumMode = ls.get("msummode") || "day", monthSel = "", monthData = null, monthShow = ls.get("mshow") || "read";
 const r3 = v => +v.toFixed(3), fmtN = v => v == null ? "–" : Number.isInteger(v) ? String(v) : String(r3(v));
 const shiftM = (m, n) => { const [y, mo] = m.split("-").map(Number), d = new Date(Date.UTC(y, mo - 1 + n, 1)); return d.toISOString().slice(0, 7); };
@@ -220,7 +220,7 @@ function paintMonth() {
   const M = monthModel(monthData), td = today(), dept = sumMode === "dept", use = monthShow === "use", canE = (me.role === "admin" || me.role === "lead") && !dept && !use, nch = Object.keys(mchg).length;
   if (!canE) { medit = false; mchg = {}; }
   const editable = d => d <= td && (me.role === "admin" || d >= shiftD(td, -35));
-  const hd = `<th class="c0">${dept ? "หน่วยงาน" : "ชื่อมิเตอร์"}</th>${M.days.map(d => `<th class="${d === td ? "td" : ""}">${+d.slice(8)}</th>`).join("")}${dept || use ? '<th class="sm">รวม</th>' : ""}`;
+  const hd = `<th class="c0">${dept ? "หน่วยงาน" : `<button class="nmt" id="nmt" title="สลับแสดงรหัส / ชื่อเต็ม">${mfull ? "ชื่อเต็ม" : "รหัส"}<span class="nmi">⇄</span></button>`}</th>${M.days.map(d => `<th class="${d === td ? "td" : ""}">${+d.slice(8)}</th>`).join("")}${dept || use ? '<th class="sm">รวม</th>' : ""}`;
   let rows = "";
   if (dept) {
     M.depts.forEach(g => {
@@ -246,15 +246,17 @@ function paintMonth() {
           }
           return `<td class="${cls}"${attr}>${txt}</td>`;
         }).join("");
-        rows += `<tr><td class="c0" title="${esc(String(r.name).replace(/\s+/g, " "))}">${esc(r.id)}</td>${cells}${use ? `<td class="sm">${n ? fmtN(r3(sum)) : "–"}</td>` : ""}</tr>`;
+        const fnm = String(r.name).replace(/\s+/g, " ");
+        rows += `<tr><td class="c0" title="${esc(fnm)}">${esc(mfull ? fnm : r.id)}</td>${cells}${use ? `<td class="sm">${n ? fmtN(r3(sum)) : "–"}</td>` : ""}</tr>`;
       });
     });
   }
   const filled = M.rows.filter(r => Object.keys(r.v).length).length;
   $("#mbody").innerHTML = `<div class="mtool">${dept ? "" : `<div class="smode sm2"><button data-s="read" class="${!use ? "on" : ""}">เลขมิเตอร์</button><button data-s="use" class="${use ? "on" : ""}">ใช้ไป</button></div>`}${canE ? `<button class="btn sm sec" id="me">${medit ? "ออกจากโหมดแก้ไข" : "แก้ไข"}</button>` : ""}<span class="mcnt">${filled}/${M.rows.length} มิเตอร์มีค่า</span><button class="btn sm sec" id="cm">${ic("copy", "s")}คัดลอก</button><button class="btn sm" id="xm">${ic("dl", "s")}Export Excel</button></div>
   ${medit ? `<div class="mebar"><span>แตะช่องตัวเลขที่ต้องการแก้ไขหรือลบ · ช่องที่แก้แล้วเป็นสีเหลือง</span><button class="btn sm sec" id="mcx"${nch ? "" : " disabled"}>ยกเลิกที่แก้</button><button class="btn sm" id="msv"${nch ? "" : " disabled"}>บันทึก${nch ? " " + nch + " รายการ" : ""}</button></div>` : ""}
-  <div class="mgrid"><table class="mt"><thead><tr>${hd}</tr></thead><tbody>${rows}</tbody></table></div><div class="mnote">${dept || use ? "ใช้ไปของวัน = เลขวันถัดไป − เลขวันนั้น (เหมือนไฟล์ 每日消耗)" : "แดง = ค่าลดลงจากวันก่อน ตรวจกับรูป"}</div>`;
+  <div class="mgrid"><table class="mt${mfull && !dept ? " full" : ""}"><thead><tr>${hd}</tr></thead><tbody>${rows}</tbody></table></div><div class="mnote">${dept || use ? "ใช้ไปของวัน = เลขวันถัดไป − เลขวันนั้น (เหมือนไฟล์ 每日消耗)" : "แดง = ค่าลดลงจากวันก่อน ตรวจกับรูป"}</div>`;
   document.querySelectorAll(".sm2 button").forEach(b => b.onclick = () => { monthShow = b.dataset.s; ls.set("mshow", monthShow); paintMonth(); });
+  if ($("#nmt")) $("#nmt").onclick = () => { mfull = !mfull; ls.set("mfull", mfull ? "1" : "0"); paintMonth(); };
   if ($("#me")) $("#me").onclick = () => { if (medit && nch && !confirm("มีรายการแก้ไขที่ยังไม่บันทึก ทิ้งหรือไม่?")) return; if (medit) mchg = {}; medit = !medit; paintMonth(); };
   if ($("#mcx")) $("#mcx").onclick = () => { mchg = {}; paintMonth(); };
   if ($("#msv")) $("#msv").onclick = () => confirmEdits(M);
