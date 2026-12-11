@@ -701,13 +701,20 @@ setInterval(checkExp, 30000); document.addEventListener("visibilitychange", () =
 let admUsers = null;
 async function adminView() {
   $("#barbox").innerHTML = ""; if (!admUsers) $("#body").innerHTML = '<div class="empty">กำลังโหลด…</div>';
-  try { admUsers = (await api("users")).users.map(u => Object.assign(u, { user: String(u.user) })); me.pend = admUsers.filter(u => u.status === "pending").length; } catch (e) { if (tab === "adm") $("#body").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; return; }
+  try { const jr = await api("users"); admQ = jr.quota || null; admUsers = jr.users.map(u => Object.assign(u, { user: String(u.user) })); me.pend = admUsers.filter(u => u.status === "pending").length; } catch (e) { if (tab === "adm") $("#body").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; return; }
   if (tab !== "adm") return; paintAdm();
+}
+let admQ = null;
+function quotaCard() {
+  if (!admQ) return "";
+  const q = admQ, left = Math.max(0, q.cap - q.used), pct = Math.min(100, Math.round(q.used * 100 / q.cap)), paused = q.pause > q.now, off = q.models.filter(m => m.until > q.now).length;
+  const st = paused ? "⏸ พักรอโควตารีเซ็ต" : off ? `⚠ โมเดลเต็ม ${off}/${q.models.length}` : "✓ ปกติ";
+  return `<div class="card"><div class="sec-t" style="margin:0 0 6px"><span>โควตาคลาวด์วันนี้</span><small>${st}</small></div><div style="height:8px;background:var(--line,#e5e7eb);border-radius:4px;overflow:hidden"><div style="width:${pct}%;height:100%;background:${pct > 80 ? "#dc2626" : pct > 50 ? "#d97706" : "#16a34a"}"></div></div><small>ใช้ไป ${q.used} / ${q.cap} ครั้ง · เหลือ ${left} · รีเซ็ตเที่ยงคืนเวลาแปซิฟิก (ราว 15:00 น. ไทย ช่วงหนาว)</small></div>`;
 }
 function paintAdm() {
   const U = admUsers, pend = U.filter(u => u.status === "pending"), rest = U.filter(u => u.status !== "pending");
   const urow = u => `<button class="urow2" data-u="${esc(u.user)}"><span class="avatar">${esc((u.name || u.user).charAt(0).toUpperCase())}</span><div class="un"><b>${esc(u.name)}</b><small>${esc(u.user)} · ${RL(u.role)}${u.status === "disabled" ? " · ปิดบัญชี" : ""}</small></div>${ic("cr")}</button>`;
-  $("#body").innerHTML = `<div class="sec-t"><span>ผู้ใช้งาน</span><button class="btn sm" id="addu">${ic("users", "s")}เพิ่มผู้ใช้</button></div>
+  $("#body").innerHTML = `${quotaCard()}<div class="sec-t"><span>ผู้ใช้งาน</span><button class="btn sm" id="addu">${ic("users", "s")}เพิ่มผู้ใช้</button></div>
   ${pend.length ? `<div class="card"><div class="sec-t" style="margin:0 0 6px"><span>รออนุมัติ (${pend.length})</span></div>${pend.map(u => `<div class="urow"><div class="un"><b>${esc(u.name)}</b><small>${esc(u.user)}</small></div><div class="ub"><button class="btn sm" data-a="ok" data-u="${esc(u.user)}">อนุมัติ</button><button class="btn sec sm" data-a="del" data-u="${esc(u.user)}">ปฏิเสธ</button></div></div>`).join("")}</div>` : ""}
   <div class="card" style="padding:4px 10px">${rest.length ? rest.map(urow).join("") : '<div class="empty">ยังไม่มีผู้ใช้</div>'}</div><div id="sheet"></div>`;
   $("#addu").onclick = () => sheet("add");
