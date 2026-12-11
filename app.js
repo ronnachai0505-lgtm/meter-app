@@ -72,7 +72,7 @@ function loginView(mode) {
   <h1>แอป<b>จดมิเตอร์</b></h1><svg class="wave" viewBox="0 0 150 12"><path d="M2 6 Q 14 -2 26 6 T 50 6 T 74 6 T 98 6 T 122 6 T 148 6"/></svg>
   <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"}</div>
   <div class="lcard">
-  <label class="f">รหัสพนักงาน</label><input class="in" id="u" autocapitalize="characters" autocomplete="username" placeholder="เช่น CH-1232">
+  <label class="f">รหัสพนักงาน</label><input class="in" id="u" autocapitalize="characters" autocomplete="username" placeholder="เช่น CH-1232 (พิมพ์ขีดกลาง - ได้)">
   ${mode === "up" ? '<label class="f">ชื่อที่แสดง</label><input class="in" id="n" placeholder="ชื่อ-สกุล (แสดงในรายการ)">' : ""}
   <label class="f">รหัสผ่าน</label><div class="pw"><input class="in" id="p" type="password" autocomplete="${mode === "in" ? "current-password" : "new-password"}" placeholder="อย่างน้อย 6 ตัว"><button type="button" id="sh">แสดง</button></div>
   <div class="err" id="e"></div><button class="btn" id="go">${mode === "in" ? "เข้าสู่ระบบ" : "สมัคร"}</button></div>
@@ -84,8 +84,8 @@ function loginView(mode) {
   $("#go").onclick = async () => {
     const b = $("#go"); b.disabled = true; err("");
     try {
-      if (mode === "in") { const j = await api("login", { user: $("#u").value, pass: $("#p").value }); tok = j.token; ls.set("mtok", tok); applyInit(j); render(); }
-      else { const j = await api("register", { user: $("#u").value, pass: $("#p").value, name: $("#n").value }); err(j.pending ? "สมัครแล้ว รอผู้ดูแลอนุมัติ" : "สมัครแล้ว คุณเป็นผู้ดูแล เข้าสู่ระบบได้เลย", true); if (!j.pending) setTimeout(() => loginView("in"), 900); }
+      if (mode === "in") { const j = await api("login", { user: nu($("#u").value), pass: $("#p").value }); tok = j.token; ls.set("mtok", tok); applyInit(j); render(); }
+      else { const j = await api("register", { user: nu($("#u").value), pass: $("#p").value, name: $("#n").value }); err(j.pending ? "สมัครแล้ว รอผู้ดูแลอนุมัติ" : "สมัครแล้ว คุณเป็นผู้ดูแล เข้าสู่ระบบได้เลย", true); if (!j.pending) setTimeout(() => loginView("in"), 900); }
     } catch (e) { err(e.message); }
     b.disabled = false;
   };
@@ -112,6 +112,7 @@ const sigOf = () => items.map(i => i.id + i.status).join(",");
 let viewDay = today();
 const dayItems = () => items.filter(i => i.date === viewDay);
 const vis = () => ownF === "me" && me ? dayItems().filter(i => i.user === me.user) : dayItems();
+const nu = v => String(v || "").normalize("NFKC").replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D\u00AD]/g, "-").replace(/\s+/g, "");
 const RL = r => r === "admin" ? "ผู้ดูแล" : r === "lead" ? "หัวหน้า" : "พนักงาน";
 const canDel = i => !!me && (me.role === "admin" || i.user === me.user);
 const canEdit = i => !!me && (me.role === "admin" || me.role === "lead" || i.user === me.user);
