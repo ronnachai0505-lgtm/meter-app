@@ -342,9 +342,9 @@ function paintSum() {
   const miss = j.rows.length - n, types = ["Electricity", "Water", "Gas"].filter(t => grp[t]);
   let h = `<div class="hero sumhero"><div style="position:relative;z-index:1"><div class="eyebrow">สรุปเลขมิเตอร์ วันที่</div><h2 style="margin:2px 0 8px">${dmy(j.date)}</h2><div class="chips"><span class="chip">บันทึกแล้ว ${n}/${j.rows.length}</span>${miss ? `<span class="chip">ยังไม่มี ${miss}</span>` : ""}</div></div>
   <div class="hb-row"><button class="hb" id="cp">${ic("copy", "s")}คัดลอก</button><button class="hb" id="xl">${ic("dl", "s")}Export Excel</button></div></div>
-  <div class="tools"><button id="tg">${types.every(isOpen) ? "ย่อทั้งหมด" : "ขยายทั้งหมด"}</button></div>`;
+  <div class="mnote" style="margin:0 0 8px">ใช้ไปของวัน = เลขวันถัดไป − เลขวันนี้ (สูตรเดียวกับไฟล์ 每日消耗)</div><div class="tools"><button id="tg">${types.every(isOpen) ? "ย่อทั้งหมด" : "ขยายทั้งหมด"}</button></div>`;
   types.forEach(t => { const open = isOpen(t); h += `<button class="gh${open ? "" : " shut"}" data-g="${t}"><span class="l">${ic("cd", "s")}${t}</span><span class="cnt">${grp[t].filter(r => r.cur).length}/${grp[t].length}</span></button>` + (open ? `<div class="card" style="padding:4px 12px;margin-top:0">` +
-    grp[t].map(r => { const used = r.cur && r.prev ? +(r.cur.value - r.prev.value).toFixed(3) : null; return `<div class="srow${r.cur ? "" : " miss"}"><div class="sn">${esc(r.name)}${r.cur ? `<small>${esc(r.cur.who)}${used != null ? " · ใช้ " + used : ""}</small>` : "<small>ยังไม่มีค่า</small>"}</div><b>${r.cur ? r.cur.value : "—"}</b></div>`; }).join("") + "</div>" : ""); });
+    grp[t].map(r => { const nx = r.next && r.next.date === shiftD(j.date, 1) ? r.next : null, used = r.cur && nx ? +(nx.value - r.cur.value).toFixed(3) : null; return `<div class="srow${r.cur ? "" : " miss"}"><div class="sn">${esc(r.name)}${r.cur ? `<small>${esc(r.cur.who)}${used != null ? ` · ใช้ไป ${used}${used < 0 ? " ⚠ ติดลบ ตรวจเลข" : ""}` : " · รอเลขวันถัดไป"}</small>` : "<small>ยังไม่มีค่า</small>"}</div><b>${r.cur ? r.cur.value : "—"}</b></div>`; }).join("") + "</div>" : ""); });
   $("#sumbody").innerHTML = h;
   const save = () => ls.set("msumopen", JSON.stringify(sumOpen));
   document.querySelectorAll(".gh").forEach(b => b.onclick = () => { sumOpen[b.dataset.g] = !isOpen(b.dataset.g); save(); paintSum(); });
