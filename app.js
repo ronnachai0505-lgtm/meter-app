@@ -74,7 +74,8 @@ function loginView(mode) {
   <div class="lcard">
   <label class="f">รหัสพนักงาน</label><input class="in" id="u" autocapitalize="characters" autocomplete="username" placeholder="เช่น CH-1232 (พิมพ์ขีดกลาง - ได้)">
   ${mode === "up" ? '<label class="f">ชื่อที่แสดง</label><input class="in" id="n" placeholder="ชื่อ-สกุล (แสดงในรายการ)">' : ""}
-  <label class="f">รหัสผ่าน</label><div class="pw"><input class="in" id="p" type="password" autocomplete="${mode === "in" ? "current-password" : "new-password"}" placeholder="อย่างน้อย 6 ตัว"><button type="button" id="sh">แสดง</button></div>
+  <label class="f">รหัสผ่าน</label><div class="pw"><input class="in" id="p" type="password" autocomplete="${mode === "in" ? "current-password" : "new-password"}" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="อย่างน้อย 6 ตัว"><button type="button" id="sh">แสดง</button></div>
+  ${mode === "up" ? '<label class="f">ยืนยันรหัสผ่านอีกครั้ง</label><input class="in" id="p2" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="พิมพ์รหัสผ่านเดิมซ้ำ">' : ""}
   <div class="err" id="e"></div><button class="btn" id="go">${mode === "in" ? "เข้าสู่ระบบ" : "สมัคร"}</button></div>
   <button class="link" id="sw">${mode === "in" ? "ยังไม่มีบัญชี? สมัครใช้งาน" : "มีบัญชีแล้ว? เข้าสู่ระบบ"}</button></div>`;
   wireTheme();
@@ -84,15 +85,23 @@ function loginView(mode) {
   $("#go").onclick = async () => {
     const b = $("#go"); b.disabled = true; err("");
     try {
-      if (mode === "in") { const j = await api("login", { user: nu($("#u").value), pass: $("#p").value }); tok = j.token; ls.set("mtok", tok); applyInit(j); render(); }
-      else { const j = await api("register", { user: nu($("#u").value), pass: $("#p").value, name: $("#n").value }); err(j.pending ? "สมัครแล้ว รอผู้ดูแลอนุมัติ" : "สมัครแล้ว คุณเป็นผู้ดูแล เข้าสู่ระบบได้เลย", true); if (!j.pending) setTimeout(() => loginView("in"), 900); }
+      if (mode === "in") { const j = await api("login", { user: nu($("#u").value), pass: $("#p").value.trim() }); tok = j.token; ls.set("mtok", tok); applyInit(j); render(); }
+      else {
+        const pw = $("#p").value.trim();
+        if (pw.length < 6) throw new Error("รหัสผ่านอย่างน้อย 6 ตัว");
+        if (pw !== $("#p2").value.trim()) throw new Error("รหัสผ่านสองช่องไม่ตรงกัน พิมพ์ใหม่อีกครั้ง (กดปุ่ม \"แสดง\" เพื่อตรวจ)");
+        const id = nu($("#u").value), j = await api("register", { user: id, pass: pw, name: $("#n").value });
+        if (j.pending) { $(".lcard").innerHTML = `<div class="okcard"><div class="okic">${ic("users")}</div><h3>สมัครสำเร็จแล้ว</h3><p>รหัสพนักงาน <b>${esc(id)}</b></p><p>ตอนนี้<b>ยังเข้าสู่ระบบไม่ได้</b> จนกว่าหัวหน้าหรือผู้ดูแลจะกดอนุมัติบัญชี</p><p class="hint">แจ้งหัวหน้า/ผู้ดูแลให้อนุมัติ แล้วกลับมาเข้าสู่ระบบด้วยรหัสพนักงานและรหัสผ่านที่ตั้งไว้</p><button class="btn" id="bk">กลับไปหน้าเข้าสู่ระบบ</button></div>`; $("#bk").onclick = () => loginView("in"); return; }
+        err("สมัครแล้ว คุณเป็นผู้ดูแล เข้าสู่ระบบได้เลย", true); setTimeout(() => loginView("in"), 900);
+      }
     } catch (e) { err(e.message); }
     b.disabled = false;
   };
-  $("#p").onkeydown = e => { if (e.key === "Enter") $("#go").click(); };
+  $("#p").onkeydown = e => { if (e.key === "Enter" && mode === "in") $("#go").click(); };
+  if ($("#p2")) $("#p2").onkeydown = e => { if (e.key === "Enter") $("#go").click(); };
 }
 function snap() { try { ls.set("msnap", JSON.stringify({ me, last, items: items.map(i => ({ id: i.id, sent: i.sent, file: i.file, date: i.date, user: i.user, status: i.status, result: i.result, saved: i.saved })) })); } catch (e) {} }
-function applyInit(j) { wk = j.worker || wk; me = { user: j.user, name: j.name, role: j.role }; last = j.last || {}; setItems(j.items || []); snap(); }
+function applyInit(j) { wk = j.worker || wk; me = { user: j.user, name: j.name, role: j.role, pend: j.pend || 0 }; last = j.last || {}; setItems(j.items || []); snap(); }
 async function start() {
   let cached = null; try { cached = JSON.parse(ls.get("msnap") || "null"); } catch (e) {}
   if (cached && cached.me) { me = cached.me; last = cached.last || {}; items = cached.items.map(i => Object.assign(i, { date: nd(i.date) })); render(); schedule(); }
@@ -143,10 +152,10 @@ function render() {
 function homeView() {
   $("#barbox").innerHTML = "";
   const w = items.filter(i => i.status === "waiting" || i.status === "reading").length, ck = items.filter(i => i.status === "done").length, ot = items.filter(i => i.status === "done" && i.user !== me.user).length;
-  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${ot ? `<span class="chip">ของคนอื่น ${ot}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
+  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${ot ? `<span class="chip">ของคนอื่น ${ot}</span>` : ""}${me.pend ? `<span class="chip">รออนุมัติ ${me.pend}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
   <button class="card modcard" data-go="send"><span class="qi">${ic("camera")}</span><div><b>ส่งรูปมิเตอร์</b><small>ถ่าย/เลือกรูป ตัวอ่านกรอกเลขให้ แล้วตรวจและบันทึกลงชีท</small></div>${ic("cr")}</button>
   <button class="card modcard" data-go="sum"><span class="qi">${ic("sheet")}</span><div><b>สรุปเลขมิเตอร์</b><small>ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom</small></div>${ic("cr")}</button>
-  ${me.role === "admin" ? `<button class="card modcard" data-go="adm"><span class="qi">${ic("users")}</span><div><b>จัดการผู้ใช้</b><small>อนุมัติรหัสพนักงานที่สมัครใหม่</small></div>${ic("cr")}</button>` : ""}`;
+  ${me.role === "admin" ? `<button class="card modcard" data-go="adm"><span class="qi">${ic("users")}</span><div><b>จัดการผู้ใช้${me.pend ? ` <span class="pbadge">${me.pend}</span>` : ""}</b><small>${me.pend ? `มี ${me.pend} คนสมัครใหม่รออนุมัติ` : "อนุมัติรหัสพนักงานที่สมัครใหม่"}</small></div>${ic("cr")}</button>` : ""}`;
   document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { tab = b.dataset.go; render(); });
   api("summary", { date: today() }).then(j => { const n = j.rows.filter(r => r.cur).length, e = $("#hchip"); if (e && tab === "home") e.textContent = `${n}/${j.rows.length} มิเตอร์ที่จดวันนี้`; }).catch(() => {});
 }
@@ -652,7 +661,7 @@ setInterval(checkExp, 30000); document.addEventListener("visibilitychange", () =
 let admUsers = null;
 async function adminView() {
   $("#barbox").innerHTML = ""; if (!admUsers) $("#body").innerHTML = '<div class="empty">กำลังโหลด…</div>';
-  try { admUsers = (await api("users")).users.map(u => Object.assign(u, { user: String(u.user) })); } catch (e) { if (tab === "adm") $("#body").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; return; }
+  try { admUsers = (await api("users")).users.map(u => Object.assign(u, { user: String(u.user) })); me.pend = admUsers.filter(u => u.status === "pending").length; } catch (e) { if (tab === "adm") $("#body").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; return; }
   if (tab !== "adm") return; paintAdm();
 }
 function paintAdm() {

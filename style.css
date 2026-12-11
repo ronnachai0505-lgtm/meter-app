@@ -203,3 +203,7 @@ label.f{font-size:.78rem;text-transform:none;letter-spacing:.01em;margin:14px 2p
 .lbe{display:flex;flex-direction:column;max-height:none}.lbe .lbr{order:-1;margin-top:0}.lbe .lbm{max-height:19vh;overflow:auto;margin-top:2px}
 
 .dsel{width:22px;height:22px;accent-color:var(--bad);flex:none}
+
+.okcard{text-align:center;padding:8px 4px}.okcard .okic{width:56px;height:56px;margin:0 auto 8px;border-radius:50%;background:var(--ok-bg,#e6f6ec);color:var(--ok,#15803d);display:grid;place-items:center}
+.okcard h3{margin:6px 0}.okcard p{margin:6px 0}.okcard .btn{margin-top:12px}
+.pbadge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--bad,#dc2626);color:#fff;font-size:.78rem;text-align:center;vertical-align:middle}
