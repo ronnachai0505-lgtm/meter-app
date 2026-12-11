@@ -60,6 +60,7 @@ async function api(action, body) {
   let r;
   try { r = await fetch(C.API, { method: "POST", body: JSON.stringify(Object.assign({ action, token: tok }, body || {})) }); }
   catch (e) { throw new Error("ต่อเน็ตไม่ได้"); }
+  if (action === "confirm" || action === "confirmAll" || action === "setReadings") homeCnt.t = 0;
   let j; try { j = await r.json(); } catch (e) { throw new Error("เซิร์ฟเวอร์ตอบผิดรูปแบบ"); }
   if (!j.ok) { if (String(j.error).indexOf("auth:") === 0) logout(); throw new Error(j.error || "ผิดพลาด"); }
   return j;
@@ -149,6 +150,7 @@ function render() {
   ({ home: homeView, send: sendView, sum: sumView, adm: adminView })[tab]();
   window.scrollTo(0, 0);
 }
+let homeCnt = { t: 0, d: "", txt: "" };
 function homeView() {
   $("#barbox").innerHTML = "";
   const w = items.filter(i => i.status === "waiting" || i.status === "reading").length, ck = items.filter(i => i.status === "done").length, ot = items.filter(i => i.status === "done" && i.user !== me.user).length;
@@ -157,7 +159,9 @@ function homeView() {
   <button class="card modcard" data-go="sum"><span class="qi">${ic("sheet")}</span><div><b>สรุปเลขมิเตอร์</b><small>ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom</small></div>${ic("cr")}</button>
   ${me.role === "admin" ? `<button class="card modcard" data-go="adm"><span class="qi">${ic("users")}</span><div><b>จัดการผู้ใช้${me.pend ? ` <span class="pbadge">${me.pend}</span>` : ""}</b><small>${me.pend ? `มี ${me.pend} คนสมัครใหม่รออนุมัติ` : "อนุมัติรหัสพนักงานที่สมัครใหม่"}</small></div>${ic("cr")}</button>` : ""}`;
   document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { tab = b.dataset.go; render(); });
-  api("summary", { date: today() }).then(j => { const n = j.rows.filter(r => r.cur).length, e = $("#hchip"); if (e && tab === "home") e.textContent = `${n}/${j.rows.length} มิเตอร์ที่จดวันนี้`; }).catch(() => {});
+  const setChip = t => { const e = $("#hchip"); if (e && tab === "home") e.textContent = t; };
+  if (homeCnt.txt && homeCnt.d === today() && Date.now() - homeCnt.t < 60000) setChip(homeCnt.txt);   // ไม่ยิงซ้ำทุกครั้งที่รายการเปลี่ยน: อ่านชีททั้งแผ่นต่อครั้ง
+  else api("summary", { date: today() }).then(j => { homeCnt = { t: Date.now(), d: today(), txt: `${j.rows.filter(r => r.cur).length}/${j.rows.length} มิเตอร์ที่จดวันนี้` }; setChip(homeCnt.txt); }).catch(() => {});
 }
 const dmy = d => { const p = String(d).split("-"); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : d; };
 let sumDate = "", sumData = null;
