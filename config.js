@@ -252,6 +252,16 @@ window.APP_CONFIG = {
    "name": "Kesai 3"
   },
   {
+   "type": "Electricity",
+   "id": "MDB 2-1",
+   "name": ""
+  },
+  {
+   "type": "Electricity",
+   "id": "MDB 2-2",
+   "name": ""
+  },
+  {
    "type": "GAS",
    "id": "Gas08",
    "name": "New Plant"
