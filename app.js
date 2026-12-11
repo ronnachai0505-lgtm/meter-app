@@ -717,7 +717,7 @@ async function showQuota() {
 function paintAdm() {
   const U = admUsers, pend = U.filter(u => u.status === "pending"), rest = U.filter(u => u.status !== "pending");
   const urow = u => `<button class="urow2" data-u="${esc(u.user)}"><span class="avatar">${esc((u.name || u.user).charAt(0).toUpperCase())}</span><div class="un"><b>${esc(u.name)}</b><small>${esc(u.user)} · ${RL(u.role)}${u.status === "disabled" ? " · ปิดบัญชี" : ""}</small></div>${ic("cr")}</button>`;
-  $("#body").innerHTML = `<div class="sec-t"><span>ผู้ใช้งาน</span><span><button class="btn sm sec" id="qbtn">โควตาคลาวด์</button> <button class="btn sm" id="addu">${ic("users", "s")}เพิ่มผู้ใช้</button></span></div>
+  $("#body").innerHTML = `<div class="sec-t"><span>ผู้ใช้งาน</span><span class="acts"><button class="btn sm sec" id="qbtn">โควตาคลาวด์</button><button class="btn sm" id="addu">${ic("users", "s")}เพิ่มผู้ใช้</button></span></div>
   ${pend.length ? `<div class="card"><div class="sec-t" style="margin:0 0 6px"><span>รออนุมัติ (${pend.length})</span></div>${pend.map(u => `<div class="urow"><div class="un"><b>${esc(u.name)}</b><small>${esc(u.user)}</small></div><div class="ub"><button class="btn sm" data-a="ok" data-u="${esc(u.user)}">อนุมัติ</button><button class="btn sec sm" data-a="del" data-u="${esc(u.user)}">ปฏิเสธ</button></div></div>`).join("")}</div>` : ""}
   <div class="card" style="padding:4px 10px">${rest.length ? rest.map(urow).join("") : '<div class="empty">ยังไม่มีผู้ใช้</div>'}</div><div id="sheet"></div>`;
   $("#addu").onclick = () => sheet("add");
