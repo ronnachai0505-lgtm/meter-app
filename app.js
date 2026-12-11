@@ -385,7 +385,7 @@ async function upload(files) {
 
 /* ---------- การ์ดรูป ---------- */
 const SN = { waiting: "รออ่าน", reading: "กำลังอ่าน", done: "รอตรวจ", saved: "บันทึกแล้ว", error: "อ่านไม่สำเร็จ" };
-function guess(it) { const r = it.result || {}; return it.pick != null ? it.pick : (r.label && mById(r.label) ? r.label : (r.look && mById(r.look) ? r.look : "")); }
+function guess(it) { const r = it.result || {}; return it.pick != null ? it.pick : (r.label && mById(r.label) ? r.label : ""); }
 function rawOf(it) { const r = it.result || {}; return it.val != null ? it.val : (r.value != null ? r.value : (r.suggest != null ? r.suggest : "")); }
 /* ตัวอ่านใส่เลขที่ผิดรูปแบบ (หลักเกิน/จุดทศนิยมผิดที่) → แอปแก้ให้ตามรูปแบบเดิมของมิเตอร์ แล้วให้คนยืนยันกับรูปอีกครั้ง */
 function autoFix(it) { if (it.val != null || it.ack || (it.result && it.result.altLabel)) return null; const raw = rawOf(it), mid = guess(it); if (raw === "" || !mid || !last[mid]) return null; const f = fmtCheck(last[mid].value, String(raw)); return f.fix ? { from: String(raw), to: f.fix, why: f.warns[0] } : null; }
