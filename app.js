@@ -112,7 +112,8 @@ const sigOf = () => items.map(i => i.id + i.status).join(",");
 let viewDay = today();
 const dayItems = () => items.filter(i => i.date === viewDay);
 const vis = () => ownF === "me" && me ? dayItems().filter(i => i.user === me.user) : dayItems();
-const pendN = () => items.filter(i => i.status === "done" || i.status === "error").length;
+const canEdit = i => !!me && (me.role === "admin" || i.user === me.user);
+const pendN = () => items.filter(i => (i.status === "done" || i.status === "error") && canEdit(i)).length;
 function badge() { const b = document.querySelector('.tabs [data-t="send"]'); if (!b) return; let e = b.querySelector(".bdg"), n = pendN(); if (!n) { if (e) e.remove(); return; } if (!e) { e = document.createElement("i"); e.className = "bdg"; b.appendChild(e); } e.textContent = n; }
 async function poll() {
   if (!me) return;
@@ -441,13 +442,16 @@ function evalItem(it) {
 }
 function card(it) {
   const r = it.result || {};
-  const dx = it.status === "done" ? evalItem(it) : null, rdy = dx && dx.can;
+  const dx = it.status === "done" && canEdit(it) ? evalItem(it) : null, rdy = dx && dx.can;
   const th = `<img class="th" data-img="${it.id}" src="${img[it.id] || ""}" alt="">`;
   const meta = `${rdy ? `<input type="checkbox" class="sel" ${it.sel ? "checked" : ""}>` : ""}<span class="st ${rdy ? "ready" : it.status === "done" ? "chk" : it.status}">${rdy ? "พร้อมบันทึก" : it.status === "done" ? "รอยืนยัน" : (SN[it.status] || it.status)}</span><span class="fn"><b class="by${it.user === me.user ? " me" : ""}">${it.user === me.user ? "คุณ" : esc(it.user)}</b> · ${esc(dmy(it.date).slice(0, 5))} · ${esc(it.file)}</span>`;
   const rmb = it.user === me.user || me.role === "admin" ? `<button class="x rm" title="ลบรูป">${ic("trash", "s")}</button>` : "";
   if (it.status === "saved") {
     const sv = it.saved || { meter: r.label || "", value: it.val }, m = mById(sv.meter);
     return `<div class="card r sv" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}</div><div class="saved-row"><span>${ic("check", "s")} ${esc(sv.meter)}${m ? " · " + esc(m.name) : ""}${sv.by ? `<small class="sby"> · บันทึกโดย ${esc(sv.by)}</small>` : ""}</span><b>${esc(sv.value != null ? sv.value : "")}</b></div></div></div>`;
+  }
+  if (it.status === "done" && !canEdit(it)) {
+    return `<div class="card r" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}${rmb}</div><div class="raw">อ่านได้: ${esc(r.suggest_text || r.text || "—")}</div><div class="msg warn">รอ ${esc(it.user)} หรือผู้ดูแลตรวจและบันทึก</div></div></div>`;
   }
   if (it.status === "done") {
     const x = evalItem(it), mid = guess(it);
@@ -459,7 +463,7 @@ function card(it) {
   }
   return `<div class="card r" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}${rmb}</div>${it.status === "error" ? `<div class="msg bad">${esc(r.error || "")}</div>` : ""}</div></div>`;
 }
-const isReady = i => i.status === "done" && evalItem(i).can;
+const isReady = i => i.status === "done" && canEdit(i) && evalItem(i).can;
 const FL = { check: i => (i.status === "done" && !isReady(i)) || i.status === "error", ready: isReady, saved: i => i.status === "saved", all: () => true };
 const FT = [["check", "รอยืนยัน"], ["ready", "พร้อมบันทึก"], ["saved", "บันทึกแล้ว"], ["all", "ทั้งหมด"]];
 function paintFlt() {
@@ -486,7 +490,7 @@ function paintHero() {
   H.innerHTML = (wk.online || !items.some(i => i.manual) ? "" : `<div class="msg warn offl">${ic("warn", "s")}<span>ระบบอ่านรูปอัตโนมัติยังไม่ตอบ รูปที่รอเกิน 2 นาทีให้กรอกเลขเองจากรูป</span></div>`) + `<div class="hero"><div><div class="eyebrow">วันนี้ ${t}</div><h2>${s}/${n} บันทึกแล้ว</h2><div class="chips"><span class="chip">รออ่าน ${w}</span><span class="chip">รอตรวจ ${rd}</span>${oth ? `<span class="chip">ของคนอื่น ${oth}</span>` : ""}</div></div>
   <svg class="ring" viewBox="0 0 92 92"><circle class="rb" cx="46" cy="46" r="38"/><circle class="rf" cx="46" cy="46" r="38" stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - pct)}"/><text x="46" y="52" text-anchor="middle">${Math.round(pct * 100)}%</text></svg></div>`;
 }
-function bulk() { const rd = items.filter(isReady); rd.forEach(i => { if (!i.sel) i.sel = false; }); return { rd, sel: rd.filter(i => i.sel), wait: items.filter(i => i.status === "done" && !isReady(i)).length, busy: items.filter(i => i.status === "waiting" || i.status === "reading").length }; }
+function bulk() { const rd = items.filter(isReady); rd.forEach(i => { if (!i.sel) i.sel = false; }); return { rd, sel: rd.filter(i => i.sel), wait: items.filter(i => i.status === "done" && canEdit(i) && !isReady(i)).length, busy: items.filter(i => i.status === "waiting" || i.status === "reading").length }; }
 function paintBar() {
   const B = $("#barbox"); if (!B) return;
   if (tab !== "send") { B.innerHTML = ""; return; }
@@ -554,10 +558,10 @@ function wire(it) {
   const c = document.querySelector(`.card[data-id="${it.id}"]`); if (!c) return;
   const im = c.querySelector("img.th");
   if (!img[it.id]) lazyImg(it.id, im);
-  im.onclick = () => openLb(im.src, it.id, it.status === "done");
+  im.onclick = () => openLb(im.src, it.id, it.status === "done" && canEdit(it));
   const doRm = async () => { if (!confirm("ลบรูปนี้?")) return; try { await api("remove", { id: it.id }); await refresh(); paintItems(); } catch (e) { toast(e.message, 1); } };
   const rm = c.querySelector(".rm"); if (rm) rm.onclick = doRm;
-  if (it.status !== "done") return;
+  if (it.status !== "done" || !canEdit(it)) return;
   const m = c.querySelector(".m"), v = c.querySelector(".v"), ca = c.querySelector(".ca");
   const sync = () => { const ok = evalItem(it).can; if (!ok) it.sel = false; const st = c.querySelector(".st"); st.className = "st " + (ok ? "ready" : "chk"); st.textContent = ok ? "พร้อมบันทึก" : "รอยืนยัน"; let sl = c.querySelector(".sel"); if (ok && !sl) { sl = document.createElement("input"); sl.type = "checkbox"; sl.className = "sel"; sl.onchange = () => { it.sel = sl.checked; paintBar(); }; st.parentNode.insertBefore(sl, st); } if (!ok && sl) sl.remove(); };
   const redo = () => { it.pick = m.value; if (v.value !== valOf(it)) it.val = v.value; if (!autoFix(it)) v.value = valOf(it); it.dup = ""; const x = evalItem(it); ca.innerHTML = x.html; sync(); paintBar(); paintFlt(); };
