@@ -181,7 +181,7 @@ function monthModel(j) {
   const use = (r, i) => { const a = rd(r, days[i]), b = rd(r, dates[i + 1]); return a != null && b != null ? r3(b - a) : null; };
   const depts = TORD.map(t => {
     const areas = DEPTS[t].map(([nm, ids]) => ({ nm, ids, vals: days.map((_, i) => r3(ids.reduce((s, id) => s + (byId[id] ? use(byId[id], i) || 0 : 0), 0))), has: days.map((_, i) => ids.some(id => byId[id] && use(byId[id], i) != null)) }));
-    const w = byId.Water01, tot = t === "Water" ? { vals: days.map((_, i) => w ? use(w, i) || 0 : 0), has: days.map((_, i) => !!w && use(w, i) != null), id: "Water01" }
+    const mid = { Water: "Water01", Gas: "Gas01" }[t], w = byId[mid], tot = mid ? { vals: days.map((_, i) => w ? use(w, i) || 0 : 0), has: days.map((_, i) => !!w && use(w, i) != null), id: mid }
       : { vals: days.map((_, i) => r3(areas.reduce((s, a) => s + a.vals[i], 0))), has: days.map((_, i) => areas.some(a => a.has[i])) };
     return { t, areas, tot };
   });
@@ -249,6 +249,7 @@ function paintMonth() {
   const cur = document.querySelector("th.td"); if (cur) { const g = document.querySelector(".mgrid"); g.scrollLeft = Math.max(0, cur.offsetLeft - g.clientWidth / 2); }
 }
 function exportMonth(M) {
+  const RW = M.j.rows; // ลำดับแถวตามทะเบียนมิเตอร์ = ลำดับเดียวกับ Table ในไฟล์จริง
   const X = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const col = n => { let s = ""; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
   const ser = d => Math.round((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 864e5);
@@ -259,18 +260,18 @@ function exportMonth(M) {
   const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', HD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const view = (x, y, tl) => `<sheetViews><sheetView workbookViewId="0"><pane${x ? ` xSplit="${x}"` : ""} ySplit="${y}" topLeftCell="${tl}" activePane="${x ? "bottomRight" : "bottomLeft"}" state="frozen"/></sheetView></sheetViews>`;
   const cols = a => "<cols>" + a.map(([mn, mx, w]) => `<col min="${mn}" max="${mx}" width="${w}" customWidth="1"/>`).join("") + "</cols>";
-  const mo = Number(M.j.month.slice(5)), T1 = `Table ${mo}`, T1q = `'${T1}'`, D2 = "每日消耗", D3 = "部门汇总", nd = M.nd, R = M.rows.length;
+  const mo = Number(M.j.month.slice(5)), T1 = `Table ${mo}`, T1q = `'${T1}'`, D2 = "每日消耗", D3 = "部门汇总", nd = M.nd, R = RW.length;
   const typ = t => t === "Gas" ? "GAS" : t;
   // ชีท 1: เลขมิเตอร์สะสม
   let s1 = [row(1, [S("A1", "损耗物", 1), S("B1", "编号", 1)].concat(M.dates.map((d, i) => N(col(3 + i) + "1", ser(d), 2))))];
-  M.rows.forEach((r, k) => s1.push(row(k + 2, [S("A" + (k + 2), typ(r.type)), S("B" + (k + 2), r.name)].concat(M.dates.map((d, i) => { const v = M.rd(r, d); return v == null ? "" : N(col(3 + i) + (k + 2), v); })))));
+  RW.forEach((r, k) => s1.push(row(k + 2, [S("A" + (k + 2), typ(r.type)), S("B" + (k + 2), r.name)].concat(M.dates.map((d, i) => { const v = M.rd(r, d); return v == null ? "" : N(col(3 + i) + (k + 2), v); })))));
   const sh1 = `${HD}<worksheet ${NS}>${view(2, 1, "C2")}${cols([[1, 1, 13], [2, 2, 40], [3, 3 + nd, 13.8]])}<sheetData>${s1.join("")}</sheetData></worksheet>`;
   // ชีท 2: ใช้ไปรายวัน (สูตร)
   let s2 = [row(1, [S("A1", "损耗物", 1), S("B1", "编号", 1)].concat(M.days.map((d, i) => F(col(3 + i) + "1", `${T1q}!${col(3 + i)}1`, ser(d), 2))))];
-  M.rows.forEach((r, k) => { const rr = k + 2; s2.push(row(rr, [S("A" + rr, typ(r.type)), S("B" + rr, r.name)].concat(M.days.map((d, i) => { const a = `${T1q}!${col(3 + i)}${rr}`, b = `${T1q}!${col(4 + i)}${rr}`, u = M.use(r, i); return F(col(3 + i) + rr, `IF(OR(${a}="",${b}=""),"",${b}-${a})`, u == null ? "" : u); })))); });
+  RW.forEach((r, k) => { const rr = k + 2; s2.push(row(rr, [S("A" + rr, typ(r.type)), S("B" + rr, r.name)].concat(M.days.map((d, i) => { const a = `${T1q}!${col(3 + i)}${rr}`, b = `${T1q}!${col(4 + i)}${rr}`, u = M.use(r, i); return F(col(3 + i) + rr, `IF(OR(${a}="",${b}=""),"",${b}-${a})`, u == null ? "" : u); })))); });
   const sh2 = `${HD}<worksheet ${NS}>${view(2, 1, "C2")}${cols([[1, 1, 13], [2, 2, 42], [3, 2 + nd, 12.5]])}<sheetData>${s2.join("")}</sheetData></worksheet>`;
   // ชีท 3: สรุปหน่วยงาน
-  const rowOf = id => M.rows.findIndex(r => r.id === id) + 2;
+  const rowOf = id => RW.findIndex(r => r.id === id) + 2;
   let s3 = [row(1, [S("A1", "水、电、气日消耗汇总表", 3)]), row(2, [S("A2", "             日期\n区域", 4)].concat(M.days.map((d, i) => F(col(13 + i) + "2", `${D2}!${col(3 + i)}1`, ser(d), 2))))];
   let rr = 3; const totals = {};
   M.depts.forEach(g => {
@@ -279,13 +280,13 @@ function exportMonth(M) {
       const names = a.ids.map(id => M.byId[id] && M.byId[id].name).filter(Boolean);
       s3.push(row(rr, [S("A" + rr, a.nm)].concat(names.map((n, k) => S(col(2 + k) + rr, n)), M.days.map((d, i) => {
         const c = col(3 + i), inner = `SUM(SUMIF(${D2}!$B:$B,${D3}!$B${rr}:$L${rr},${D2}!${c}:${c}))`, v = a.vals[i];
-        return g.t === "Water" ? F(col(13 + i) + rr, `IF(${inner}=0,"",${inner})`, v === 0 ? "" : v, 0, true) : F(col(13 + i) + rr, inner, v, 0, true);
+        return g.t === "Water" ? F(col(13 + i) + rr, `IF(${inner}=0,"",${inner})`, v === 0 ? "" : v, 6, true) : F(col(13 + i) + rr, inner, v, 6, true);
       })))); rr++;
     });
     const last = rr - 1;
     s3.push(row(rr, [S("A" + rr, "Total", 5)].concat(M.days.map((d, i) => {
       const c = col(3 + i), ref = col(13 + i) + rr, v = g.tot.vals[i];
-      return g.t === "Water" ? F(ref, `IF(${D2}!${c}${rowOf("Water01")}=0,"",${D2}!${c}${rowOf("Water01")})`, v === 0 ? "" : v) : F(ref, `SUM(${col(13 + i)}${first}:${col(13 + i)}${last})`, v);
+      return g.t === "Water" ? F(ref, `IF(${D2}!${c}${rowOf("Water01")}=0,"",${D2}!${c}${rowOf("Water01")})`, v === 0 ? "" : v, 6) : g.t === "Gas" ? F(ref, `${D2}!${c}${rowOf("Gas01")}`, v, 6) : F(ref, `SUM(${col(13 + i)}${first}:${col(13 + i)}${last})`, v, 6);
     })))); rr++;
   });
   const sh3 = `${HD}<worksheet ${NS}>${view(1, 2, "B3")}${cols([[1, 1, 20], [2, 12, 30], [13, 12 + nd, 12.5]])}<sheetData>${s3.join("")}</sheetData></worksheet>`;
@@ -294,7 +295,7 @@ function exportMonth(M) {
     { name: "_rels/.rels", data: `${HD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
     { name: "xl/workbook.xml", data: `${HD}<workbook ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${X(T1)}" sheetId="1" r:id="rId1"/><sheet name="${D2}" sheetId="2" r:id="rId2"/><sheet name="${D3}" sheetId="3" r:id="rId3"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` },
     { name: "xl/_rels/workbook.xml.rels", data: `${HD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${[1, 2, 3].map(i => `<Relationship Id="rId${i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i}.xml"/>`).join("")}<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
-    { name: "xl/styles.xml", data: `${HD}<styleSheet ${NS}><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="14" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs></styleSheet>` },
+    { name: "xl/styles.xml", data: `${HD}<styleSheet ${NS}><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="14" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>` },
     { name: "xl/worksheets/sheet1.xml", data: sh1 }, { name: "xl/worksheets/sheet2.xml", data: sh2 }, { name: "xl/worksheets/sheet3.xml", data: sh3 }
   ];
   const mn = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][mo - 1];
