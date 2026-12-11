@@ -179,6 +179,7 @@ const DEPTS = {
     ["Packing in", ["DB-22", "DB-23"]], ["Packing out", ["DB-20", "DB-35"]], ["Office", ["DB-03", "DB-28", "DB-29", "DB-31", "DB-32", "DB-33"]], ["Warehouse", ["DB-10", "DB-26"]]]
 };
 const UNITS = { Water: "Water(L)", Gas: "Gas(m3)", Electricity: "Electricity(kw/h)" };
+let medit = false, mchg = {};
 let sumMode = ls.get("msummode") || "day", monthSel = "", monthData = null, monthShow = ls.get("mshow") || "read";
 const r3 = v => +v.toFixed(3), fmtN = v => v == null ? "–" : Number.isInteger(v) ? String(v) : String(r3(v));
 const shiftM = (m, n) => { const [y, mo] = m.split("-").map(Number), d = new Date(Date.UTC(y, mo - 1 + n, 1)); return d.toISOString().slice(0, 7); };
@@ -206,13 +207,15 @@ function sumView() {
 async function monthView() {
   if (!monthSel) monthSel = today().slice(0, 7);
   $("#sumhost").innerHTML = `<div class="card slim"><div class="drow" style="margin:0"><button class="x" id="mp">${ic("cl", "s")}</button><input class="in" type="month" id="ms" value="${monthSel}" style="height:44px;text-align:center"><button class="x" id="mn">${ic("cr", "s")}</button></div></div><div id="mbody"><div class="empty">กำลังโหลด…</div></div>`;
-  const go = m => { if (m) { monthSel = m; monthData = null; monthView(); } };
+  const go = m => { if (!m) return; if (Object.keys(mchg).length && !confirm("มีรายการแก้ไขที่ยังไม่บันทึก ทิ้งหรือไม่?")) { $("#ms").value = monthSel; return; } mchg = {}; medit = false; monthSel = m; monthData = null; monthView(); };
   $("#mp").onclick = () => go(shiftM(monthSel, -1)); $("#mn").onclick = () => go(shiftM(monthSel, 1)); $("#ms").onchange = e => go(e.target.value);
   try { const j = await api("month", { month: monthSel }); if (tab !== "sum" || sumMode === "day" || j.month !== monthSel) return; monthData = j; paintMonth(); }
   catch (e) { if (tab === "sum" && sumMode !== "day") $("#mbody").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; }
 }
 function paintMonth() {
-  const M = monthModel(monthData), td = today(), dept = sumMode === "dept", use = monthShow === "use";
+  const M = monthModel(monthData), td = today(), dept = sumMode === "dept", use = monthShow === "use", canE = (me.role === "admin" || me.role === "lead") && !dept && !use, nch = Object.keys(mchg).length;
+  if (!canE) { medit = false; mchg = {}; }
+  const editable = d => d <= td && (me.role === "admin" || d >= shiftD(td, -35));
   const hd = `<th class="c0">${dept ? "หน่วยงาน" : "ชื่อมิเตอร์"}</th>${M.days.map(d => `<th class="${d === td ? "td" : ""}">${+d.slice(8)}</th>`).join("")}${dept || use ? '<th class="sm">รวม</th>' : ""}`;
   let rows = "";
   if (dept) {
@@ -229,19 +232,29 @@ function paintMonth() {
       list.forEach(r => {
         let prevV = null, sum = 0, n = 0;
         const cells = M.days.map((d, i) => {
-          const v = M.rd(r, d), u = M.use(r, i); let cls = d === td ? "td" : "", txt;
+          const v = M.rd(r, d), u = M.use(r, i); let cls = d === td ? "td" : "", txt, attr = "";
           if (use) { txt = fmtN(u); if (u != null) { sum += u; n++; if (u < 0) cls += " neg"; } else cls += " na"; }
-          else { txt = fmtN(v); if (v == null) cls += " na"; else { if (prevV != null && v < prevV) cls += " neg"; prevV = v; } }
-          return `<td class="${cls}">${txt}</td>`;
+          else {
+            const k = r.id + "|" + d, ch = mchg[k], ev = ch ? ch.val : v, x0 = r.v[d]; txt = ch ? (ch.val == null ? "ลบ" : fmtN(ch.val)) : fmtN(v);
+            if (ev == null && !ch) cls += " na"; else if (ev != null) { if (prevV != null && ev < prevV) cls += " neg"; prevV = ev; }
+            if (ch) cls += ch.val == null ? " chg del" : " chg"; else if (x0 && /\(แก้ไข\)$/.test(x0.w || "")) cls += " hand";
+            if (medit && editable(d)) cls += " ed"; attr = ` data-k="${esc(k)}"`;
+          }
+          return `<td class="${cls}"${attr}>${txt}</td>`;
         }).join("");
         rows += `<tr><td class="c0">${esc(String(r.name).replace(/\s+/g, " "))}</td>${cells}${use ? `<td class="sm">${n ? fmtN(r3(sum)) : "–"}</td>` : ""}</tr>`;
       });
     });
   }
   const filled = M.rows.filter(r => Object.keys(r.v).length).length;
-  $("#mbody").innerHTML = `<div class="mtool">${dept ? "" : `<div class="smode sm2"><button data-s="read" class="${!use ? "on" : ""}">เลขมิเตอร์</button><button data-s="use" class="${use ? "on" : ""}">ใช้ไป</button></div>`}<span class="mcnt">${filled}/${M.rows.length} มิเตอร์มีค่า</span><button class="btn sm sec" id="cm">${ic("copy", "s")}คัดลอก</button><button class="btn sm" id="xm">${ic("dl", "s")}Export Excel</button></div>
+  $("#mbody").innerHTML = `<div class="mtool">${dept ? "" : `<div class="smode sm2"><button data-s="read" class="${!use ? "on" : ""}">เลขมิเตอร์</button><button data-s="use" class="${use ? "on" : ""}">ใช้ไป</button></div>`}${canE ? `<button class="btn sm sec" id="me">${medit ? "ออกจากโหมดแก้ไข" : "แก้ไข"}</button>` : ""}<span class="mcnt">${filled}/${M.rows.length} มิเตอร์มีค่า</span><button class="btn sm sec" id="cm">${ic("copy", "s")}คัดลอก</button><button class="btn sm" id="xm">${ic("dl", "s")}Export Excel</button></div>
+  ${medit ? `<div class="mebar"><span>แตะช่องตัวเลขที่ต้องการแก้ไขหรือลบ · ช่องที่แก้แล้วเป็นสีเหลือง</span><button class="btn sm sec" id="mcx"${nch ? "" : " disabled"}>ยกเลิกที่แก้</button><button class="btn sm" id="msv"${nch ? "" : " disabled"}>บันทึก${nch ? " " + nch + " รายการ" : ""}</button></div>` : ""}
   <div class="mgrid"><table class="mt"><thead><tr>${hd}</tr></thead><tbody>${rows}</tbody></table></div><div class="mnote">${dept || use ? "ใช้ไปของวัน = เลขวันถัดไป − เลขวันนั้น (เหมือนไฟล์ 每日消耗)" : "แดง = ค่าลดลงจากวันก่อน ตรวจกับรูป"}</div>`;
   document.querySelectorAll(".sm2 button").forEach(b => b.onclick = () => { monthShow = b.dataset.s; ls.set("mshow", monthShow); paintMonth(); });
+  if ($("#me")) $("#me").onclick = () => { if (medit && nch && !confirm("มีรายการแก้ไขที่ยังไม่บันทึก ทิ้งหรือไม่?")) return; if (medit) mchg = {}; medit = !medit; paintMonth(); };
+  if ($("#mcx")) $("#mcx").onclick = () => { mchg = {}; paintMonth(); };
+  if ($("#msv")) $("#msv").onclick = () => confirmEdits(M);
+  $("#mbody").onclick = medit ? e => { const t = e.target.closest("td.ed"); if (t) editCell(M, t.dataset.k); } : null;
   document.querySelectorAll("tr.mg[data-g]").forEach(b => b.onclick = () => { sumOpen[b.dataset.g] = !isOpen(b.dataset.g); ls.set("msumopen", JSON.stringify(sumOpen)); paintMonth(); });
   $("#cm").onclick = async () => {
     const hd = M.days.map(dmy), L = [];
@@ -256,6 +269,29 @@ function paintMonth() {
   };
   $("#xm").onclick = () => { if (!filled) return toast("ยังไม่มีค่าให้ส่งออก", 1); loadTpl().then(T => exportMonth(M, T)).catch(e => toast("ส่งออกไม่ได้: " + e.message, 1)); };
   const cur = document.querySelector("th.td"); if (cur) { const g = document.querySelector(".mgrid"); g.scrollLeft = Math.max(0, cur.offsetLeft - g.clientWidth / 2); }
+}
+function effRd(M, r, d) { const c = mchg[r.id + "|" + d]; return c ? c.val : M.rd(r, d); }
+function sheetBox(html) { let el = $("#esheet"); if (!el) { el = document.createElement("div"); el.id = "esheet"; document.body.appendChild(el); } el.innerHTML = `<div class="sheet-bg"><div class="sheet">${html}</div></div>`; return { el, close: () => { el.innerHTML = ""; } }; }
+function editCell(M, k) {
+  const [id, d] = k.split("|"), r = M.byId[id]; if (!r) return;
+  const old = M.rd(r, d), cur = mchg[k] ? mchg[k].val : old, near = dir => { for (let n = 1; n <= 10; n++) { const dd = shiftD(d, dir * n), v = effRd(M, r, dd); if (v != null) return { d: dd, v }; } return null; };
+  const pv = near(-1), nx = near(1), nm = String(r.name).replace(/\s+/g, " ");
+  const b = sheetBox(`<h3>${esc(nm)}</h3><div class="sub" style="color:var(--mute);margin-bottom:8px">วันที่ ${dmy(d)} · ค่าเดิม ${old == null ? "ว่าง" : fmtN(old)}</div>
+  <div class="hint" style="margin-bottom:6px">${pv ? `ก่อนหน้า ${dmy(pv.d)}: <b>${fmtN(pv.v)}</b>` : "ไม่มีค่าก่อนหน้า"} · ${nx ? `ถัดไป ${dmy(nx.d)}: <b>${fmtN(nx.v)}</b>` : "ไม่มีค่าถัดไป"}</div>
+  <label class="f">เลขมิเตอร์ใหม่</label><input class="in" id="ev" inputmode="decimal" autocomplete="off" value="${cur == null ? "" : cur}"><div class="err" id="ee"></div>
+  <div class="brow"><button class="btn sec" id="ec">ยกเลิก</button>${cur != null ? '<button class="btn sec" id="ed" style="color:var(--bad)">ลบค่า</button>' : ""}<button class="btn" id="eo">ตกลง</button></div>`);
+  const set = val => { if ((val == null && old == null) || (val != null && old != null && Math.abs(val - old) < 1e-9)) delete mchg[k]; else mchg[k] = { id, d, old, val }; b.close(); paintMonth(); };
+  $("#ec").onclick = b.close; if ($("#ed")) $("#ed").onclick = () => set(null);
+  $("#eo").onclick = () => { const t = $("#ev").value.trim().replace(/,/g, ""); if (t === "") return set(null); const v = Number(t); if (!isFinite(v) || v < 0) return $("#ee").textContent = "เลขมิเตอร์ไม่ถูก"; if (pv && v < pv.v && !confirm(`เลขน้อยกว่าวันก่อนหน้า (${fmtN(pv.v)}) แน่ใจหรือไม่?`)) return; if (nx && v > nx.v && !confirm(`เลขมากกว่าวันถัดไป (${fmtN(nx.v)}) แน่ใจหรือไม่?`)) return; set(v); };
+  $("#ev").onkeydown = e => { if (e.key === "Enter") $("#eo").click(); }; setTimeout(() => $("#ev").focus(), 50);
+}
+function confirmEdits(M) {
+  const L = Object.values(mchg).sort((a, c) => a.id.localeCompare(c.id) || a.d.localeCompare(c.d)), warn = [];
+  L.forEach(c => { const r = M.byId[c.id]; if (c.val == null) return; const pv = (() => { for (let n = 1; n <= 10; n++) { const v = effRd(M, r, shiftD(c.d, -n)); if (v != null) return v; } return null; })(), nx = (() => { for (let n = 1; n <= 10; n++) { const v = effRd(M, r, shiftD(c.d, n)); if (v != null) return v; } return null; })(); if (pv != null && c.val < pv) warn.push(`${c.id} ${dmy(c.d)}: น้อยกว่าวันก่อนหน้า (${fmtN(pv)})`); if (nx != null && c.val > nx) warn.push(`${c.id} ${dmy(c.d)}: มากกว่าวันถัดไป (${fmtN(nx)})`); });
+  const row = c => `<div class="crow"><span>${esc(c.id)} · ${dmy(c.d)}</span><span>${c.old == null ? "ว่าง" : fmtN(c.old)} → <b class="${c.val == null ? "bad" : ""}">${c.val == null ? "ลบ" : fmtN(c.val)}</b></span></div>`;
+  const b = sheetBox(`<h3>ยืนยันการแก้ไข ${L.length} รายการ</h3><div class="clist">${L.map(row).join("")}</div>${warn.length ? `<div class="msg warn">⚠ ตรวจอีกครั้ง<br>${warn.map(esc).join("<br>")}</div>` : ""}<div class="hint">ระบบจะบันทึกประวัติผู้แก้ไว้ในแท็บ "ประวัติแก้ไข" ของชีท</div><div class="err" id="ee"></div><div class="brow"><button class="btn sec" id="ec">กลับไปแก้</button><button class="btn" id="eo">ยืนยันบันทึก</button></div>`);
+  $("#ec").onclick = b.close;
+  $("#eo").onclick = async () => { const o = $("#eo"); o.disabled = true; try { await api("setReadings", { changes: L.map(c => ({ meter: c.id, date: c.d, old: c.old, value: c.val })) }); b.close(); mchg = {}; medit = false; monthData = null; toast("บันทึกการแก้ไข " + L.length + " รายการแล้ว"); monthView(); } catch (e) { $("#ee").textContent = e.message; o.disabled = false; } };
 }
 function loadTpl() {
   if (window.METER_TPL) return Promise.resolve(window.METER_TPL);

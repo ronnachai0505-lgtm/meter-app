@@ -207,3 +207,9 @@ label.f{font-size:.78rem;text-transform:none;letter-spacing:.01em;margin:14px 2p
 .okcard{text-align:center;padding:8px 4px}.okcard .okic{width:56px;height:56px;margin:0 auto 8px;border-radius:50%;background:var(--ok-bg,#e6f6ec);color:var(--ok,#15803d);display:grid;place-items:center}
 .okcard h3{margin:6px 0}.okcard p{margin:6px 0}.okcard .btn{margin-top:12px}
 .pbadge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--bad,#dc2626);color:#fff;font-size:.78rem;text-align:center;vertical-align:middle}
+
+.mebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--brand) 10%,var(--surface));font-size:.82rem}.mebar span{flex:1;min-width:140px;color:var(--mute)}
+.mt td.ed{cursor:pointer;outline:1px dashed color-mix(in srgb,var(--brand) 55%,transparent);outline-offset:-3px}.mt td.ed:hover{background:color-mix(in srgb,var(--brand) 18%,var(--surface))}
+.mt td.chg{background:#fff3b0!important;color:#6b4e00;font-weight:700}.mt td.del{text-decoration:line-through;color:var(--bad)}
+.mt td.hand::after{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--brand);margin-left:4px;vertical-align:super}
+.clist{max-height:42vh;overflow:auto;margin:4px 0 10px}.crow{display:flex;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:1px solid var(--line);font-size:.9rem}.crow .bad{color:var(--bad)}
