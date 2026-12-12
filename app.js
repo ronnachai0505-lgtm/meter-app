@@ -579,8 +579,8 @@ function paintFlt() {
 function paintItems() {
   const L = $("#list"); if (!L) return;
   if (!window.__fltSet) { window.__fltSet = 1; if (!items.some(FL.check) && items.some(FL.ready)) flt = "ready"; }
-  const ord = { done: 0, error: 1, reading: 2, waiting: 3, saved: 4 };
-  const list = vis().filter(FL[flt]).sort((a, b) => (ord[a.status] - ord[b.status]) || (guess(a) > guess(b) ? 1 : -1));
+  const mi = it => { const g = guess(it), k = METERS.findIndex(m => m.id === g); return k < 0 ? (flt === "check" ? -1 : 9999) : k; };   // เรียงตามลำดับมิเตอร์ในแบบฟอร์ม; ยังไม่รู้มิเตอร์ → ขึ้นบนในแท็บรอยืนยัน (ให้เห็นก่อน) ไม่งั้นไว้ท้าย
+  const list = vis().filter(FL[flt]).sort((a, b) => (mi(a) - mi(b)) || String(a.sent || "").localeCompare(String(b.sent || "")) || (a.id > b.id ? 1 : -1));
   paintFlt();
   const oth = items.filter(i => i.date !== viewDay && i.status !== "saved").length;
   const dl = flt === "check" ? list.filter(canDel) : [];
