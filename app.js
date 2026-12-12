@@ -415,7 +415,7 @@ function paintSum() {
   types.forEach(t => { const open = isOpen(t); h += `<button class="gh${open ? "" : " shut"}" data-g="${t}"><span class="l">${ic("cd", "s")}${t}</span><span class="cnt">${grp[t].filter(r => r.cur).length}/${grp[t].length}</span></button>` + (open ? `<div class="card" style="padding:4px 12px;margin-top:0">` +
     `<div class="sgrid">` + grp[t].filter(r => !sumMiss || !r.cur).map(r => { const nx = r.next && r.next.date === shiftD(j.date, 1) ? r.next : null, used = r.cur && nx ? +(nx.value - r.cur.value).toFixed(3) : null, nm = String(r.name).replace(/\s+/g, " "), rest = nm.startsWith(r.id) ? nm.slice(r.id.length).trim() : nm;
       const sub = r.cur ? (used != null ? `<span class="${used < 0 ? "bad" : "use"}">ใช้ไป ${used}${used < 0 ? " ⚠ ตรวจเลข" : ""}</span>` : '<span class="wt">รอเลขวันถัดไป</span>') + ` · ${esc(r.cur.who)}` : "ยังไม่มีค่า";
-      return `<div class="srow${r.cur ? "" : " miss"}"><div class="sn"><div class="sl"><span class="sid">${esc(r.id)}</span><span class="snm">${esc(rest)}</span></div><small>${sub}</small></div><b>${r.cur ? r.cur.value : "—"}</b></div>`; }).join("") + "</div></div>" : ""); });
+      return `<div class="srow${r.cur ? "" : " miss"}" title="${esc(nm)}"><div class="sn"><div class="sl"><span class="sid">${esc(r.id)}</span><span class="snm">${esc(rest)}</span></div><small>${sub}</small></div><b>${r.cur ? r.cur.value : "—"}</b></div>`; }).join("") + "</div></div>" : ""); });
   $("#sumbody").innerHTML = h;
   const save = () => ls.set("msumopen", JSON.stringify(sumOpen));
   document.querySelectorAll(".gh").forEach(b => b.onclick = () => { sumOpen[b.dataset.g] = !isOpen(b.dataset.g); save(); paintSum(); });
@@ -429,7 +429,7 @@ function sendView() {
   <div class="card"><div class="drow"><span>วันที่ในรูป</span><input class="in" type="date" id="dt" value="${viewDay}" style="height:44px"></div>
   <div class="up" id="drop">${ic("up", "big")}<b>ถ่ายรูป / เลือกรูปมิเตอร์</b><div class="hint">เลือกได้หลายรูปพร้อมกัน หรือลากมาวางที่นี่</div>
   <input type="file" id="f" accept="image/&#42;" multiple hidden><button class="btn sm" id="pick" style="margin:0 auto">${ic("camera", "s")}เลือกรูป</button></div>
-  <div class="err" id="ue"></div><div class="hint" id="prog" style="color:var(--mute);font-size:.85rem"></div></div>
+  <div class="err" id="ue"></div><div class="hint" id="prog" style="color:var(--mute);font-size:.85rem"></div><div id="okb" aria-live="polite"></div></div>
   <div class="smode" id="own"></div><div class="flt" id="flt"></div><div id="list"></div>`;
   $("#dt").onchange = e => { viewDay = e.target.value || today(); paintItems(); };
   $("#pick").onclick = () => $("#f").click(); $("#f").onchange = e => upload([...e.target.files]);
@@ -443,16 +443,34 @@ function shrink(file) {
     catch (e) { rej(new Error("เปิดรูปไม่ได้: " + file.name)); }
   });
 }
+let uploading = false;
+const sentMap = () => { try { return JSON.parse(ls.get("msent") || "{}"); } catch (e) { return {}; } };
+async function fhash(f) { try { const d = await crypto.subtle.digest("SHA-256", await f.arrayBuffer()); return [...new Uint8Array(d)].slice(0, 12).map(x => x.toString(16).padStart(2, "0")).join(""); } catch (e) { return ""; } }
 async function upload(files) {
-  files = files.filter(f => /^image\//.test(f.type)); if (!files.length) return;
-  const date = $("#dt").value || today(), errs = []; let n = 0;
-  for (const f of files) {
-    $("#prog").textContent = `กำลังส่ง ${++n}/${files.length} …`;
-    try { const s = await shrink(f); const j = await api("upload", { filename: f.name.replace(/\.\w+$/, "") + ".jpg", mime: "image/jpeg", b64: s.b64, date }); img[j.id] = s.url; }
-    catch (e) { errs.push(f.name + ": " + e.message); }
-  }
-  $("#prog").textContent = (files.length - errs.length) + " รูปส่งแล้ว รอเครื่องอ่านรูป"; $("#ue").textContent = errs.join(" | ");
-  $("#f").value = ""; await refresh(); paintItems();
+  files = files.filter(f => /^image\//.test(f.type)); if (!files.length || uploading) return;
+  uploading = true; const pk = $("#pick"); if (pk) pk.disabled = true; if ($("#okb")) $("#okb").innerHTML = "";
+  const P = t => { const e = $("#prog"); if (e) e.textContent = t; };
+  const date = ($("#dt") && $("#dt").value) || today(), errs = [], sm = sentMap(), seen = new Set(), t0 = Date.now(); let n = 0, sent = 0, dup = 0;
+  try {
+    for (const f of files) {
+      P(`กำลังส่ง ${++n}/${files.length} … อย่าปิดหน้านี้`);
+      try {
+        const h = await fhash(f), old = h && sm[h];
+        if (h && (seen.has(h) || (old && items.some(i => i.id === old.id)))) { dup++; continue; }   // รูปเดิมที่ส่งแล้วและยังอยู่ในรายการ
+        if (h) seen.add(h);
+        const s = await shrink(f), j = await api("upload", { filename: f.name.replace(/\.\w+$/, "") + ".jpg", mime: "image/jpeg", b64: s.b64, date, h });
+        img[j.id] = s.url; if (j.dup) dup++; else sent++; if (h) sm[h] = { id: j.id, t: t0 };
+      } catch (e) { errs.push(f.name + ": " + e.message); }
+    }
+    Object.keys(sm).forEach(k => { if (t0 - sm[k].t > 3 * 864e5) delete sm[k]; }); ls.set("msent", JSON.stringify(sm));
+  } finally { uploading = false; if ($("#pick")) $("#pick").disabled = false; }
+  P(""); if ($("#ue")) $("#ue").textContent = errs.join(" | ");
+  const ok = $("#okb");
+  if (ok) ok.innerHTML = sent ? `<div class="okbox"><b>✓ ส่งรูปสำเร็จแล้ว: ${sent}</b><small>ไม่ต้องส่งซ้ำ ระบบกำลังอ่านรูปให้ ดูผลในรายการด้านล่าง</small>${dup ? `<small>ข้ามรูปที่เคยส่งแล้ว: ${dup}</small>` : ""}</div>`
+    : dup ? `<div class="okbox info"><b>รูปนี้ส่งไปแล้ว ไม่ต้องส่งซ้ำ</b><small>ดูในรายการด้านล่าง</small></div>` : "";
+  if (sent) { toast("✓ ส่งรูปสำเร็จแล้ว: " + sent); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {} }
+  else if (dup && !errs.length) toast("รูปนี้ส่งไปแล้ว ไม่ต้องส่งซ้ำ");
+  const fi = $("#f"); if (fi) fi.value = ""; await refresh(); paintItems();
 }
 
 /* ---------- การ์ดรูป ---------- */
