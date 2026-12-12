@@ -244,3 +244,23 @@ label.f{font-size:.78rem;text-transform:none;letter-spacing:.01em;margin:14px 2p
   .srow small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.7rem}
   .mgrid{max-height:none;min-height:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
 }
+
+/* v55: แผงสถานะหลังส่งรูป */
+.upst{margin-top:14px;padding:16px;border-radius:18px;border:2px solid var(--line);background:var(--surface2);animation:upin .25s ease-out}
+@keyframes upin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.upst .ust-h{display:flex;gap:14px;align-items:center}
+.upst b{display:block;font-size:1.2rem;line-height:1.3}.upst small{display:block;margin-top:3px;font-size:.88rem;color:var(--mute)}
+.upst .bn{display:inline-block;margin-left:4px;font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums}
+.upst.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--surface))}.upst.ok b{color:var(--ok)}
+.upst.info{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 12%,var(--surface))}.upst.info b{color:var(--brandDeep,var(--brand))}
+.upst.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--surface))}.upst.bad b{color:var(--bad)}
+.upst.busy{border-color:var(--brand)}.upst.busy b{color:var(--brandDeep,var(--brand))}
+.upst .ckc{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--ok);color:#fff;animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+.upst.info .ckc{background:var(--brand)}.upst.bad .ckc{background:var(--bad)}.upst .ckc .ic{width:30px;height:30px;stroke-width:3}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+.upst .spin{flex:none;width:34px;height:34px;border-radius:50%;border:4px solid color-mix(in srgb,var(--brand) 25%,transparent);border-top-color:var(--brand);animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.upst .pbar{height:10px;margin-top:14px;border-radius:99px;background:color-mix(in srgb,var(--brand) 18%,var(--surface));overflow:hidden}.upst .pbar i{display:block;height:100%;background:var(--brand);border-radius:99px;transition:width .3s}
+.upst .ust-n{margin-top:10px;font-size:.88rem;color:var(--mute)}.upst .ust-e{margin-top:10px}.upst .ust-e b{font-size:1rem;color:var(--bad)}
+.upst .ust-f{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:14px}.upst .ust-f .btn{margin:0}
+#prog:empty,#ue:empty{display:none}

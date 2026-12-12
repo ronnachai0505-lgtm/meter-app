@@ -448,12 +448,13 @@ const sentMap = () => { try { return JSON.parse(ls.get("msent") || "{}"); } catc
 async function fhash(f) { try { const d = await crypto.subtle.digest("SHA-256", await f.arrayBuffer()); return [...new Uint8Array(d)].slice(0, 12).map(x => x.toString(16).padStart(2, "0")).join(""); } catch (e) { return ""; } }
 async function upload(files) {
   files = files.filter(f => /^image\//.test(f.type)); if (!files.length || uploading) return;
-  uploading = true; const pk = $("#pick"); if (pk) pk.disabled = true; if ($("#okb")) $("#okb").innerHTML = "";
-  const P = t => { const e = $("#prog"); if (e) e.textContent = t; };
-  const date = ($("#dt") && $("#dt").value) || today(), errs = [], sm = sentMap(), seen = new Set(), t0 = Date.now(); let n = 0, sent = 0, dup = 0;
+  uploading = true; const pk = $("#pick"); if (pk) pk.disabled = true;
+  const box = h => { const e = $("#okb"); if (e) e.innerHTML = h; };
+  const total = files.length, date = ($("#dt") && $("#dt").value) || today(), errs = [], sm = sentMap(), seen = new Set(), t0 = Date.now(); let n = 0, sent = 0, dup = 0;
+  const busy = k => box(`<div class="upst busy"><div class="ust-h"><span class="spin"></span><div><b>กำลังส่ง <span class="bn">${k}/${total}</span></b><small>อย่าปิดหน้านี้ จนกว่าจะขึ้นว่าส่งสำเร็จ</small></div></div><div class="pbar"><i style="width:${Math.round((k - 1) / total * 100)}%"></i></div></div>`);
   try {
     for (const f of files) {
-      P(`กำลังส่ง ${++n}/${files.length} … อย่าปิดหน้านี้`);
+      busy(++n);
       try {
         const h = await fhash(f), old = h && sm[h];
         if (h && (seen.has(h) || (old && items.some(i => i.id === old.id)))) { dup++; continue; }   // รูปเดิมที่ส่งแล้วและยังอยู่ในรายการ
@@ -464,12 +465,17 @@ async function upload(files) {
     }
     Object.keys(sm).forEach(k => { if (t0 - sm[k].t > 3 * 864e5) delete sm[k]; }); ls.set("msent", JSON.stringify(sm));
   } finally { uploading = false; if ($("#pick")) $("#pick").disabled = false; }
-  P(""); if ($("#ue")) $("#ue").textContent = errs.join(" | ");
-  const ok = $("#okb");
-  if (ok) ok.innerHTML = sent ? `<div class="okbox"><b>✓ ส่งรูปสำเร็จแล้ว: ${sent}</b><small>ไม่ต้องส่งซ้ำ ระบบกำลังอ่านรูปให้ ดูผลในรายการด้านล่าง</small>${dup ? `<small>ข้ามรูปที่เคยส่งแล้ว: ${dup}</small>` : ""}</div>`
-    : dup ? `<div class="okbox info"><b>รูปนี้ส่งไปแล้ว ไม่ต้องส่งซ้ำ</b><small>ดูในรายการด้านล่าง</small></div>` : "";
-  if (sent) { toast("✓ ส่งรูปสำเร็จแล้ว: " + sent); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {} }
+  const f2 = errs.length ? `<div class="ust-e"><b>ส่งไม่สำเร็จ <span class="bn">${errs.length}</span></b>${errs.slice(0, 3).map(x => `<small>${esc(x)}</small>`).join("")}<small>ลองเลือกรูปที่ส่งไม่สำเร็จใหม่อีกครั้ง</small></div>` : "";
+  const foot = `<div class="ust-f"><button class="btn sm" id="seel">ดูรายการ</button><button class="x" id="clr">ปิด</button></div>`;
+  if (sent) box(`<div class="upst ok"><div class="ust-h"><span class="ckc">${ic("check", "big")}</span><div><b>ส่งรูปสำเร็จแล้ว <span class="bn">${sent}</span></b><small>ไม่ต้องส่งซ้ำ ระบบกำลังอ่านรูปให้ ดูผลในรายการด้านล่าง</small></div></div>${dup ? `<div class="ust-n">ข้ามรูปที่เคยส่งแล้ว <span class="bn">${dup}</span></div>` : ""}${f2}${foot}</div>`);
+  else if (dup && !errs.length) box(`<div class="upst info"><div class="ust-h"><span class="ckc">${ic("check", "big")}</span><div><b>รูปนี้ส่งไปแล้ว ไม่ต้องส่งซ้ำ</b><small>ดูในรายการด้านล่าง</small></div></div>${foot}</div>`);
+  else if (errs.length) box(`<div class="upst bad"><div class="ust-h"><span class="ckc">${ic("warn", "big")}</span><div><b>ส่งไม่สำเร็จ <span class="bn">${errs.length}/${total}</span></b></div></div>${f2.replace(/<b>.*?<\/b>/, "")}</div>`);
+  else box("");
+  const sl = $("#seel"); if (sl) sl.onclick = () => { const l = $("#list"); if (l) l.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const cl = $("#clr"); if (cl) cl.onclick = () => box("");
+  if (sent) { toast("✓ ส่งรูปสำเร็จแล้ว: " + sent); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {} flt = "all"; }   // เปิดแท็บ "ทั้งหมด" ให้เห็นรูปที่เพิ่งส่ง (สถานะรออ่าน)
   else if (dup && !errs.length) toast("รูปนี้ส่งไปแล้ว ไม่ต้องส่งซ้ำ");
+  else if (errs.length) toast("ส่งไม่สำเร็จ " + errs.length + " รูป", 1);
   const fi = $("#f"); if (fi) fi.value = ""; await refresh(); paintItems();
 }
 
