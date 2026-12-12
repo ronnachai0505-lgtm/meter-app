@@ -475,7 +475,7 @@ async function upload(files) {
 
 /* ---------- การ์ดรูป ---------- */
 const SN = { waiting: "รออ่าน", reading: "กำลังอ่าน", done: "รอตรวจ", saved: "บันทึกแล้ว", error: "อ่านไม่สำเร็จ" };
-function guess(it) { const r = it.result || {}; return it.pick != null ? it.pick : (r.label && mById(r.label) ? r.label : ""); }
+function guess(it) { const r = it.result || {}; return it.pick != null ? it.pick : (r.label && mById(r.label) ? r.label : (r.valLabel && mById(r.valLabel) ? r.valLabel : "")); }
 function rawOf(it) { const r = it.result || {}; return it.val != null ? it.val : (r.value != null ? r.value : (r.suggest != null ? r.suggest : "")); }
 /* ตัวอ่านใส่เลขที่ผิดรูปแบบ (หลักเกิน/จุดทศนิยมผิดที่) → แอปแก้ให้ตามรูปแบบเดิมของมิเตอร์ แล้วให้คนยืนยันกับรูปอีกครั้ง */
 function autoFix(it) { if (it.val != null || it.ack || (it.result && it.result.altLabel)) return null; const raw = rawOf(it), mid = guess(it); if (raw === "" || !mid || !last[mid]) return null; const f = fmtCheck(last[mid].value, String(raw)); return f.fix ? { from: String(raw), to: f.fix, why: f.warns[0] } : null; }
@@ -527,10 +527,13 @@ function evalItem(it) {
   const holdCk = it.val == null && !it.ack && r.check;
   if (r.check && it.val == null) { msg("warn", "warn", esc(r.check)); if (holdCk && r.value != null) html += `<button class="fixb" data-v="${esc(String(r.value))}" data-ack="1">ยืนยันค่า ${esc(String(r.value))}</button>`; }
   const af = it.result && it.result.altLabel ? null : autoFix(it);
-  const hold = (holdCk || (rngBad && !it.ack && !af));
+  const vlHold = !r.label && r.valLabel && mid === r.valLabel && it.pick == null && !it.ack;   // ไม่เห็นป้ายในรูป ระบบเดามิเตอร์จากค่าเลข: ต้องให้คนยืนยันก่อนบันทึก
+  if (vlHold) { msg("warn", "warn", `ไม่เห็นป้ายมิเตอร์ในรูป ระบบเดาว่าเป็น ${esc(mid)} จากเลขที่ใกล้ค่าล่าสุด ตรวจป้ายในรูปแล้วกดยืนยัน`); html += `<button class="fixb" data-v="${esc(String(val))}" data-ack="1">ยืนยันว่าเป็น ${esc(mid)}</button>`; }
+  const hold = (holdCk || vlHold || (rngBad && !it.ack && !af));
   if (rngBad && !it.ack && !af && !(holdCk && r.value != null)) html += `<button class="fixb" data-v="${esc(String(val))}" data-ack="1">ยืนยันค่า ${esc(String(val))}</button>`;
   if (af) html = `<div class="msg warn">${ic("warn", "s")}<span>AI แก้เลขให้ตามรูปแบบเดิมของมิเตอร์: ${esc(af.from)} → ${esc(af.to)} ตรวจกับรูป</span></div><button class="fixb alt" data-v="${esc(af.from)}" data-ack="1">ใช้ค่าเดิม ${esc(af.from)}</button>` + html;
   if (it.dup) msg("warn", "warn", it.dup);
+  if (it.inSheet != null && mid && mid === r.label) { bad = true; msg("bad", "warn", `ในชีทมีค่า ${it.inSheet} ของมิเตอร์นี้วันที่นี้แล้ว จึงไม่บันทึกซ้ำ (รูปนี้อ่านได้ ${esc(String(val))}) ถ้าค่าในชีทผิดให้แก้ที่หน้าสรุปเดือน หรือลบรูปนี้`); }   // ชีทมีค่าอยู่แล้วแต่ไม่ตรงกับรูป: ให้คนตัดสิน ไม่นับเป็นพร้อมบันทึก
   return { html, need: bad || !mid, can: !!mid && !bad && !hold };
 }
 function card(it) {
@@ -612,15 +615,16 @@ async function saveAll() {
   saving = true; paintBar();
   try {
     const j = await api("confirmAll", { items: b.sel.map(i => ({ id: i.id, meter: guess(i), value: Number(valOf(i)), date: i.date, how: (i.result || {}).how || "manual" })) });
-    let ok = 0, already = 0, dup = 0, err = 0;
+    let ok = 0, already = 0, dup = 0, err = 0, cut = 0;
     j.results.forEach(r => {
       const it = items.find(x => x.id === r.id); if (!it) return; it.sel = false;
       if (r.status === "saved") { ok++; it.status = "saved"; it.saved = r.saved; const mm = r.saved.meter; if (!last[mm] || last[mm].date <= r.saved.date) last[mm] = { date: r.saved.date, value: r.saved.value }; }
       else if (r.status === "already") { already++; it.status = "saved"; it.saved = r.saved; }
+      else if (r.status === "dup" && r.same) { cut++; const k = items.indexOf(it); if (k >= 0) items.splice(k, 1); }   // ค่าเท่าที่มีในชีทแล้ว: หลังบ้านตัดรูปออกให้
       else if (r.status === "dup") { dup++; it.dup = `มีค่าของมิเตอร์นี้วันที่นี้อยู่ในชีทแล้ว (${r.value}) จึงไม่บันทึกซ้ำ ลบรูปนี้หรือเปลี่ยนวันที่`; }
       else { err++; it.dup = "บันทึกไม่ได้: " + (r.msg || ""); }
     });
-    const parts = []; if (ok) parts.push(`บันทึกแล้ว ${ok} รายการ`); if (already) parts.push(`เคยบันทึกแล้ว ${already} (ไม่บันทึกซ้ำ)`); if (dup) parts.push(`ซ้ำกับในชีท ${dup}`); if (err) parts.push(`ผิดพลาด ${err}`);
+    const parts = []; if (ok) parts.push(`บันทึกแล้ว ${ok} รายการ`); if (already) parts.push(`เคยบันทึกแล้ว ${already} (ไม่บันทึกซ้ำ)`); if (cut) parts.push(`ตัดรูปซ้ำที่บันทึกแล้ว ${cut}`); if (dup) parts.push(`ซ้ำกับในชีท ${dup}`); if (err) parts.push(`ผิดพลาด ${err}`);
     toast((ok || already ? "✓ " : "") + parts.join(" · "), dup || err ? 1 : 0);
   } catch (e) { toast(e.message, 1); }
   saving = false; paintItems();
