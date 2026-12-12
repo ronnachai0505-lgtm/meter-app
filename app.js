@@ -545,7 +545,7 @@ function evalItem(it) {
 function card(it) {
   const r = it.result || {};
   const dx = it.status === "done" && canEdit(it) ? evalItem(it) : null, rdy = dx && dx.can;
-  const th = `<img class="th" data-img="${it.id}" src="${img[it.id] || ""}" alt="">`;
+  const th = `<img class="th${img[it.id] ? "" : " ld"}" data-img="${it.id}" src="${img[it.id] || "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"}" alt="">`;
   const meta = `${rdy ? `<input type="checkbox" class="sel" ${it.sel ? "checked" : ""}>` : ""}<span class="st ${rdy ? "ready" : it.status === "done" ? "chk" : it.status}">${rdy ? "พร้อมบันทึก" : it.status === "done" ? "รอยืนยัน" : (SN[it.status] || it.status)}</span><span class="fn"><b class="by${it.user === me.user ? " me" : ""}">${it.user === me.user ? "คุณ" : esc(it.user)}</b> · ${esc(dmy(it.date).slice(0, 5))} · ${esc(it.file)}</span>`;
   const dck = flt === "check" && canDel(it) && it.status !== "saved" ? `<input type="checkbox" class="dsel" ${it.dsel ? "checked" : ""} title="เลือกเพื่อลบ">` : "";
   const rmb = dck + (canDel(it) ? `<button class="x rm" title="ลบรูป">${ic("trash", "s")}</button>` : "");
@@ -664,10 +664,20 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") closeLb(); }
 /* ภาพย่อ: เก็บในเครื่อง (localStorage) ครั้งต่อไปไม่ต้องโหลดใหม่ */
 let thumbSave = 0; const thumbIds = [];
 try { const o = JSON.parse(ls.get("mthumb") || "{}"); Object.keys(o).forEach(k => { img[k] = o[k]; thumbIds.push(k); }); } catch (e) {}
-function keepThumb(id) { if (thumbIds.indexOf(id) < 0) thumbIds.push(id); clearTimeout(thumbSave); thumbSave = setTimeout(() => { const keep = thumbIds.slice(-70), o = {}; keep.forEach(k => { if (img[k] && img[k].length < 60000) o[k] = img[k]; }); try { ls.set("mthumb", JSON.stringify(o)); } catch (e) { ls.del("mthumb"); } }, 1500); }
-const imgQ = []; let imgBusy = 0;
-function pumpImg() { while (imgBusy < 3 && imgQ.length) { const id = imgQ.shift(); if (img[id]) continue; imgBusy++; api("img", { id }).then(j => { img[id] = `data:${j.mime};base64,${j.b64}`; if (j.t) keepThumb(id); document.querySelectorAll(`img[data-img="${id}"]`).forEach(e => e.src = img[id]); }).catch(() => {}).then(() => { imgBusy--; pumpImg(); }); } }
-const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); const id = e.target.dataset.img; if (!img[id] && imgQ.indexOf(id) < 0) imgQ.push(id); pumpImg(); } }), { rootMargin: "300px" }) : null;
+function keepThumb(id) { if (thumbIds.indexOf(id) < 0) thumbIds.push(id); clearTimeout(thumbSave); thumbSave = setTimeout(() => { const keep = thumbIds.slice(-160), o = {}; let tot = 0; keep.reverse().forEach(k => { if (img[k] && img[k].length < 60000 && tot + img[k].length < 1.8e6) { o[k] = img[k]; tot += img[k].length; } }); try { ls.set("mthumb", JSON.stringify(o)); } catch (e) { ls.del("mthumb"); } }, 1500); }
+const imgQ = [], imgTry = {}; let imgBusy = 0;
+const setImg = (id, mime, b64, t) => { img[id] = `data:${mime};base64,${b64}`; if (t) keepThumb(id); document.querySelectorAll(`img[data-img="${id}"]`).forEach(e => { e.src = img[id]; e.classList.remove("ld"); }); };
+function pumpImg() {   // ขอภาพย่อทีละ 4 รูปต่อคำขอ (อ่านคิวและเปิดชีทครั้งเดียว) ขนาน 3 คำขอ; รูปที่ชุดไม่ได้คืนมาขอทีละรูป; พลาด → ลองใหม่ได้ 2 ครั้ง
+  while (imgBusy < 3 && imgQ.length) {
+    const ids = []; while (imgQ.length && ids.length < 4) { const id = imgQ.shift(); if (!img[id] && ids.indexOf(id) < 0) ids.push(id); }
+    if (!ids.length) continue; imgBusy++;
+    const one = id => api("img", { id }).then(j => setImg(id, j.mime, j.b64, j.t));
+    const fail = id => { imgTry[id] = (imgTry[id] || 0) + 1; if (imgTry[id] <= 2) setTimeout(() => { if (!img[id] && imgQ.indexOf(id) < 0) { imgQ.push(id); pumpImg(); } }, 1500 * imgTry[id]); };
+    (ids.length === 1 ? one(ids[0]).catch(() => fail(ids[0])) : api("imgs", { ids }).then(j => Promise.all(ids.map(id => { const o = j.imgs && j.imgs[id]; if (o) { setImg(id, o.mime, o.b64, true); return null; } return one(id).catch(() => fail(id)); }))).catch(() => ids.forEach(fail)))
+      .then(() => { imgBusy--; pumpImg(); });
+  }
+}
+const io = "IntersectionObserver" in window ? new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); const id = e.target.dataset.img; if (!img[id] && imgQ.indexOf(id) < 0) imgQ.push(id); } }); pumpImg(); }, { rootMargin: "300px" }) : null;
 function lazyImg(id, el) { if (io) io.observe(el); else { imgQ.push(id); pumpImg(); } }
 function wire(it) {
   const c = document.querySelector(`.card[data-id="${it.id}"]`); if (!c) return;
