@@ -484,8 +484,11 @@ const SN = { waiting: "รออ่าน", reading: "กำลังอ่า�
 function guess(it) { const r = it.result || {}; return it.pick != null ? it.pick : (r.label && mById(r.label) ? r.label : ""); }
 function rawOf(it) { const r = it.result || {}; return it.val != null ? it.val : (r.value != null ? r.value : (r.suggest != null ? r.suggest : "")); }
 /* ตัวอ่านใส่เลขที่ผิดรูปแบบ (หลักเกิน/จุดทศนิยมผิดที่) → แอปแก้ให้ตามรูปแบบเดิมของมิเตอร์ แล้วให้คนยืนยันกับรูปอีกครั้ง */
-function autoFix(it) { if (it.val != null || it.ack) return null; const raw = rawOf(it), mid = guess(it); if (raw === "" || !mid || !last[mid]) return null; const f = fmtCheck(last[mid].value, String(raw)); return f.fix ? { from: String(raw), to: f.fix, why: f.warns[0] } : null; }
-function valOf(it) { const a = autoFix(it); return a ? a.to : rawOf(it); }
+/* ค่าที่กรอก/บันทึกเป็นจำนวนเต็ม (ตัดทศนิยม ไม่ปัดขึ้น) ยกเว้น MDB-01..03 ที่เก็บหาร 1000; ตัดหลังแก้ตำแหน่งจุด ไม่ให้หลักหาย */
+const DEC_KEEP = ["MDB-01", "MDB-02", "MDB-03"];
+const whole = (id, x) => !id || DEC_KEEP.includes(id) || x === "" || x == null || !isFinite(Number(x)) ? x : String(Math.floor(Number(x) + 1e-6));
+function autoFix(it) { if (it.val != null || it.ack) return null; const raw = rawOf(it), mid = guess(it); if (raw === "" || !mid || !last[mid]) return null; const f = fmtCheck(last[mid].value, String(raw)); return f.fix ? { from: String(whole(mid, raw)), to: String(whole(mid, f.fix)), why: f.warns[0] } : null; }
+function valOf(it) { const a = autoFix(it); return whole(guess(it), a ? a.to : rawOf(it)); }
 /* ตรวจรูปแบบเลขเทียบค่าครั้งก่อนของมิเตอร์เดียวกัน: จำนวนหลักหน้าจุด, หลักหน้าสุด, ทศนิยม; ถ้าจำนวนหลักรวมเท่าเดิมให้เสนอย้ายจุดทศนิยมให้ */
 function fmtCheck(prev, str) {
   const pm = /^(\d+)(?:\.(\d+))?$/.exec(String(prev)), sm = /^(\d+)(?:\.(\d*))?$/.exec(String(str).trim());
@@ -514,26 +517,26 @@ function evalItem(it) {
   const msg = (k, ico, t) => html += `<div class="msg ${k}">${ic(ico, "s")}<span>${t}</span></div>`;
   if (!mid) msg("warn", "warn", r.rawLabel ? `ป้ายในรูปเขียนว่า ${esc(r.rawLabel)} ซึ่งไม่มีในรายการมิเตอร์ กรุณาเลือกเอง` : "ไม่เห็นป้ายมิเตอร์ในรูป กรุณาเลือกเอง");
   if (r.maxed) msg("warn", "warn", "อ่านซ้ำครบ 3 ครั้งแล้ว ตรวจรูปและกรอกเลขเอง");
-  const neg = !!(mid && last[mid] && last[mid].date < it.date && val !== "" && isFinite(v) && v < last[mid].value);   // มิเตอร์สะสม: ค่าลดลงบันทึกไม่ได้
+  const neg = !!(mid && last[mid] && last[mid].date < it.date && val !== "" && isFinite(v) && v < Number(whole(mid, last[mid].value)));   // มิเตอร์สะสม: ค่าลดลงบันทึกไม่ได้
   if (neg) { bad = true; msg("bad", "warn", "ค่าน้อยกว่าครั้งก่อน บันทึกไม่ได้ ถ้าค่าครั้งก่อนผิดให้หัวหน้าแก้ที่หน้าสรุปเดือน"); }
   if (r.how === "cloud") msg("warn", "warn", "อ่านโดย AI บนคลาวด์ ตรวจเลข/ทศนิยมกับรูป");
   if (r.how === "disagree") msg("warn", "warn", "การอ่านสองวิธีไม่ตรงกัน ดูรูปแล้วเลือกค่าที่ถูก");
   else if (r.value == null && r.suggest != null) msg("warn", "warn", "ข้อเสนอจากตัวอ่าน ตรวจเลข/ทศนิยมกับรูป");
   else if (r.value == null) msg("bad", "warn", "อ่านเลขไม่ได้ กรอกเอง");
   if (val === "" || !isFinite(v) || v < 0) bad = true;
-  else if (mid && last[mid]) { const p = last[mid];
+  else if (mid && last[mid]) { const p = { ...last[mid], value: Number(whole(mid, last[mid].value)) };
     if (v < p.value) { msg("bad", "warn", `น้อยกว่าครั้งก่อน (${p.value} ณ ${p.date})`); }
     else if (v === p.value) msg("warn", "warn", `เท่ากับครั้งก่อน (${p.date}) มิเตอร์หยุดหรืออ่านซ้ำ?`);
     else msg("ok", "check", `ครั้งก่อน ${p.value} (${p.date}) เพิ่ม ${+(v - p.value).toFixed(3)}${p.d != null ? ` · ปกติวันละ ${p.d}` : ""}`);
     if (p.d != null && v > p.value) { const gap = Math.max(1, Math.round((Date.parse(it.date) - Date.parse(p.date)) / 864e5) || 1), per = Math.max(p.d * 4, (p.p || 0) * 1.5, p.value * 0.005, 5);
       if (v - p.value > per * gap) { rngBad = true; msg("warn", "warn", `เพิ่มขึ้น ${+(v - p.value).toFixed(2)} เกินปกติ (ปกติราว ${p.d} ต่อวัน) ตรวจกับรูป`); } } }
-  if (val !== "" && isFinite(v) && mid && last[mid]) { const f = fmtCheck(last[mid].value, String(val));
+  if (val !== "" && isFinite(v) && mid && last[mid]) { const f = fmtCheck(Number(whole(mid, last[mid].value)), String(val));
     f.warns.forEach(w => msg("warn", "warn", w));
-    if (f.fix) html += `<button class="fixb" data-v="${esc(f.fix)}">ใช้ค่า ${esc(f.fix)}</button>`; }
+    const fx = f.fix && String(whole(mid, f.fix)); if (fx && fx !== String(val)) html += `<button class="fixb" data-v="${esc(fx)}">ใช้ค่า ${esc(fx)}</button>`; }
   if (r.quota) msg("warn", "warn", "โควตา AI คลาวด์เต็ม จะอ่านใหม่เองหลังรีเซ็ต หรือกรอกเลขเองได้");
   if (r.fixedFrom != null) msg("warn", "warn", `AI แก้เลขจาก ${esc(String(r.fixedFrom))} ตามประวัติของมิเตอร์ ตรวจกับรูป`);
   const holdCk = it.val == null && !it.ack && r.check;
-  if (r.check && it.val == null) { msg("warn", "warn", esc(r.check)); if (holdCk && r.value != null && !neg) html += `<button class="fixb" data-v="${esc(String(r.value))}" data-ack="1">ยืนยันค่า ${esc(String(r.value))}</button>`; }
+  if (r.check && it.val == null) { msg("warn", "warn", esc(r.check)); if (holdCk && r.value != null && !neg) html += `<button class="fixb" data-v="${esc(String(whole(mid, r.value)))}" data-ack="1">ยืนยันค่า ${esc(String(whole(mid, r.value)))}</button>`; }
   const af = autoFix(it);
   const hold = (holdCk || (rngBad && !it.ack && !af));
   if (rngBad && !it.ack && !af && !(holdCk && r.value != null)) html += `<button class="fixb" data-v="${esc(String(val))}" data-ack="1">ยืนยันค่า ${esc(String(val))}</button>`;
@@ -689,11 +692,12 @@ function wire(it) {
   if (it.status !== "done" || !canEdit(it)) return;
   const m = c.querySelector(".m"), v = c.querySelector(".v"), ca = c.querySelector(".ca");
   const sync = () => { const ok = evalItem(it).can; if (!ok) it.sel = false; const st = c.querySelector(".st"); st.className = "st " + (ok ? "ready" : "chk"); st.textContent = ok ? "พร้อมบันทึก" : "รอยืนยัน"; let sl = c.querySelector(".sel"); if (ok && !sl) { sl = document.createElement("input"); sl.type = "checkbox"; sl.className = "sel"; sl.onchange = () => { it.sel = sl.checked; paintBar(); }; st.parentNode.insertBefore(sl, st); } if (!ok && sl) sl.remove(); };
-  const redo = () => { it.pick = m.value; if (v.value !== valOf(it)) it.val = v.value; if (!autoFix(it)) v.value = valOf(it); it.dup = ""; const x = evalItem(it); ca.innerHTML = x.html; sync(); paintBar(); paintFlt(); };
+  const redo = typing => { const before = String(valOf(it)); it.pick = m.value; if (typing === true || v.value !== before) it.val = v.value; if (typing !== true) v.value = valOf(it);   // ระหว่างพิมพ์ห้ามเขียนทับช่อง (ไม่งั้นจุดหายแล้วเลขติดกัน)
+    it.dup = ""; const x = evalItem(it); ca.innerHTML = x.html; sync(); paintBar(); paintFlt(); };
   ca.onclick = e => { const b = e.target.closest(".fixb"); if (b) { v.value = b.dataset.v; if (b.dataset.ack) it.ack = 1; redo(); } };
   const sl0 = c.querySelector(".sel"); if (sl0) sl0.onchange = () => { it.sel = sl0.checked; paintBar(); };
   redoFns[it.id] = redo;
-  m.onchange = redo; v.oninput = () => { it.ack = 0; redo(); };
+  m.onchange = () => redo(); v.oninput = () => { it.ack = 0; redo(true); }; v.onchange = () => { v.value = valOf(it); };
 }
 
 /* ---------- บัญชีของฉัน ---------- */
