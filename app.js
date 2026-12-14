@@ -481,10 +481,10 @@ async function upload(files) {
 
 /* ---------- การ์ดรูป ---------- */
 const SN = { waiting: "รออ่าน", reading: "กำลังอ่าน", done: "รอตรวจ", saved: "บันทึกแล้ว", error: "อ่านไม่สำเร็จ" };
-function guess(it) { const r = it.result || {}; return it.pick != null ? it.pick : (r.label && mById(r.label) ? r.label : (r.valLabel && mById(r.valLabel) ? r.valLabel : "")); }
+function guess(it) { const r = it.result || {}; return it.pick != null ? it.pick : (r.label && mById(r.label) ? r.label : ""); }
 function rawOf(it) { const r = it.result || {}; return it.val != null ? it.val : (r.value != null ? r.value : (r.suggest != null ? r.suggest : "")); }
 /* ตัวอ่านใส่เลขที่ผิดรูปแบบ (หลักเกิน/จุดทศนิยมผิดที่) → แอปแก้ให้ตามรูปแบบเดิมของมิเตอร์ แล้วให้คนยืนยันกับรูปอีกครั้ง */
-function autoFix(it) { if (it.val != null || it.ack || (it.result && it.result.altLabel)) return null; const raw = rawOf(it), mid = guess(it); if (raw === "" || !mid || !last[mid]) return null; const f = fmtCheck(last[mid].value, String(raw)); return f.fix ? { from: String(raw), to: f.fix, why: f.warns[0] } : null; }
+function autoFix(it) { if (it.val != null || it.ack) return null; const raw = rawOf(it), mid = guess(it); if (raw === "" || !mid || !last[mid]) return null; const f = fmtCheck(last[mid].value, String(raw)); return f.fix ? { from: String(raw), to: f.fix, why: f.warns[0] } : null; }
 function valOf(it) { const a = autoFix(it); return a ? a.to : rawOf(it); }
 /* ตรวจรูปแบบเลขเทียบค่าครั้งก่อนของมิเตอร์เดียวกัน: จำนวนหลักหน้าจุด, หลักหน้าสุด, ทศนิยม; ถ้าจำนวนหลักรวมเท่าเดิมให้เสนอย้ายจุดทศนิยมให้ */
 function fmtCheck(prev, str) {
@@ -509,10 +509,13 @@ function fmtCheck(prev, str) {
   return { warns, fix };
 }
 function evalItem(it) {
-  const r = it.result || {}, mid = guess(it), val = valOf(it), v = Number(val), lookGuess = !r.label && r.look && mById(r.look);
+  const r = it.result || {}, mid = guess(it), val = valOf(it), v = Number(val);
   let html = "", bad = false, rngBad = false;
   const msg = (k, ico, t) => html += `<div class="msg ${k}">${ic(ico, "s")}<span>${t}</span></div>`;
-  if (lookGuess && mid === r.look) msg("warn", "warn", "เดามิเตอร์จากหน้าตา ตรวจกับรูป");
+  if (!mid) msg("warn", "warn", r.rawLabel ? `ป้ายในรูปเขียนว่า ${esc(r.rawLabel)} ซึ่งไม่มีในรายการมิเตอร์ กรุณาเลือกเอง` : "ไม่เห็นป้ายมิเตอร์ในรูป กรุณาเลือกเอง");
+  if (r.maxed) msg("warn", "warn", "อ่านซ้ำครบ 3 ครั้งแล้ว ตรวจรูปและกรอกเลขเอง");
+  const neg = !!(mid && last[mid] && last[mid].date < it.date && val !== "" && isFinite(v) && v < last[mid].value);   // มิเตอร์สะสม: ค่าลดลงบันทึกไม่ได้
+  if (neg) { bad = true; msg("bad", "warn", "ค่าน้อยกว่าครั้งก่อน บันทึกไม่ได้ ถ้าค่าครั้งก่อนผิดให้หัวหน้าแก้ที่หน้าสรุปเดือน"); }
   if (r.how === "cloud") msg("warn", "warn", "อ่านโดย AI บนคลาวด์ ตรวจเลข/ทศนิยมกับรูป");
   if (r.how === "disagree") msg("warn", "warn", "การอ่านสองวิธีไม่ตรงกัน ดูรูปแล้วเลือกค่าที่ถูก");
   else if (r.value == null && r.suggest != null) msg("warn", "warn", "ข้อเสนอจากตัวอ่าน ตรวจเลข/ทศนิยมกับรูป");
@@ -521,21 +524,18 @@ function evalItem(it) {
   else if (mid && last[mid]) { const p = last[mid];
     if (v < p.value) { msg("bad", "warn", `น้อยกว่าครั้งก่อน (${p.value} ณ ${p.date})`); }
     else if (v === p.value) msg("warn", "warn", `เท่ากับครั้งก่อน (${p.date}) มิเตอร์หยุดหรืออ่านซ้ำ?`);
-    else msg("ok", "check", `ครั้งก่อน ${p.value} (${p.date}) เพิ่ม ${+(v - p.value).toFixed(3)}`);
+    else msg("ok", "check", `ครั้งก่อน ${p.value} (${p.date}) เพิ่ม ${+(v - p.value).toFixed(3)}${p.d != null ? ` · ปกติวันละ ${p.d}` : ""}`);
     if (p.d != null && v > p.value) { const gap = Math.max(1, Math.round((Date.parse(it.date) - Date.parse(p.date)) / 864e5) || 1), per = Math.max(p.d * 4, (p.p || 0) * 1.5, p.value * 0.005, 5);
       if (v - p.value > per * gap) { rngBad = true; msg("warn", "warn", `เพิ่มขึ้น ${+(v - p.value).toFixed(2)} เกินปกติ (ปกติราว ${p.d} ต่อวัน) ตรวจกับรูป`); } } }
   if (val !== "" && isFinite(v) && mid && last[mid]) { const f = fmtCheck(last[mid].value, String(val));
     f.warns.forEach(w => msg("warn", "warn", w));
-    if (f.fix && !r.altLabel) html += `<button class="fixb" data-v="${esc(f.fix)}">ใช้ค่า ${esc(f.fix)}</button>`; }
+    if (f.fix) html += `<button class="fixb" data-v="${esc(f.fix)}">ใช้ค่า ${esc(f.fix)}</button>`; }
   if (r.quota) msg("warn", "warn", "โควตา AI คลาวด์เต็ม จะอ่านใหม่เองหลังรีเซ็ต หรือกรอกเลขเองได้");
-  if (r.altLabel) msg("warn", "warn", `ค่านี้ตรงกับมิเตอร์ ${esc(r.altLabel)} มากกว่า ตรวจป้ายในรูป`);
   if (r.fixedFrom != null) msg("warn", "warn", `AI แก้เลขจาก ${esc(String(r.fixedFrom))} ตามประวัติของมิเตอร์ ตรวจกับรูป`);
   const holdCk = it.val == null && !it.ack && r.check;
-  if (r.check && it.val == null) { msg("warn", "warn", esc(r.check)); if (holdCk && r.value != null) html += `<button class="fixb" data-v="${esc(String(r.value))}" data-ack="1">ยืนยันค่า ${esc(String(r.value))}</button>`; }
-  const af = it.result && it.result.altLabel ? null : autoFix(it);
-  const vlHold = !r.label && r.valLabel && mid === r.valLabel && it.pick == null && !it.ack;   // ไม่เห็นป้ายในรูป ระบบเดามิเตอร์จากค่าเลข: ต้องให้คนยืนยันก่อนบันทึก
-  if (vlHold) { msg("warn", "warn", `ไม่เห็นป้ายมิเตอร์ในรูป ระบบเดาว่าเป็น ${esc(mid)} จากเลขที่ใกล้ค่าล่าสุด ตรวจป้ายในรูปแล้วกดยืนยัน`); html += `<button class="fixb" data-v="${esc(String(val))}" data-ack="1">ยืนยันว่าเป็น ${esc(mid)}</button>`; }
-  const hold = (holdCk || vlHold || (rngBad && !it.ack && !af));
+  if (r.check && it.val == null) { msg("warn", "warn", esc(r.check)); if (holdCk && r.value != null && !neg) html += `<button class="fixb" data-v="${esc(String(r.value))}" data-ack="1">ยืนยันค่า ${esc(String(r.value))}</button>`; }
+  const af = autoFix(it);
+  const hold = (holdCk || (rngBad && !it.ack && !af));
   if (rngBad && !it.ack && !af && !(holdCk && r.value != null)) html += `<button class="fixb" data-v="${esc(String(val))}" data-ack="1">ยืนยันค่า ${esc(String(val))}</button>`;
   if (af) html = `<div class="msg warn">${ic("warn", "s")}<span>AI แก้เลขให้ตามรูปแบบเดิมของมิเตอร์: ${esc(af.from)} → ${esc(af.to)} ตรวจกับรูป</span></div><button class="fixb alt" data-v="${esc(af.from)}" data-ack="1">ใช้ค่าเดิม ${esc(af.from)}</button>` + html;
   if (it.dup) msg("warn", "warn", it.dup);
