@@ -486,7 +486,9 @@ function rawOf(it) { const r = it.result || {}; return it.val != null ? it.val :
 /* ตัวอ่านใส่เลขที่ผิดรูปแบบ (หลักเกิน/จุดทศนิยมผิดที่) → แอปแก้ให้ตามรูปแบบเดิมของมิเตอร์ แล้วให้คนยืนยันกับรูปอีกครั้ง */
 /* ค่าที่กรอก/บันทึกเป็นจำนวนเต็ม (ตัดทศนิยม ไม่ปัดขึ้น) ยกเว้น MDB-01..03 ที่เก็บหาร 1000; ตัดหลังแก้ตำแหน่งจุด ไม่ให้หลักหาย */
 const DEC_KEEP = ["MDB-01", "MDB-02", "MDB-03"];
-const whole = (id, x) => !id || DEC_KEEP.includes(id) || x === "" || x == null || !isFinite(Number(x)) ? x : String(Math.floor(Number(x) + 1e-6));
+const whole = (id, x) => DEC_KEEP.includes(id) || x === "" || x == null || !isFinite(Number(x)) ? x : String(Math.floor(Number(x) + 1e-6));
+/* ข้อความ "อ่านได้" ตัดทศนิยมทิ้งเหมือนค่าที่กรอก (ยกเว้นมิเตอร์ MDB-01..03 ตามป้ายที่ AI อ่านได้) */
+function shownText(it) { const r = it.result || {}, t = String(r.suggest_text || r.text || ""); return DEC_KEEP.includes(guess(it)) || DEC_KEEP.includes(r.label) ? t : t.replace(/^(\D*\d+)\.\d*/, "$1"); }
 function autoFix(it) { if (it.val != null || it.ack) return null; const raw = rawOf(it), mid = guess(it); if (raw === "" || !mid || !last[mid]) return null; const f = fmtCheck(last[mid].value, String(raw)); return f.fix ? { from: String(whole(mid, raw)), to: String(whole(mid, f.fix)), why: f.warns[0] } : null; }
 function valOf(it) { const a = autoFix(it); return whole(guess(it), a ? a.to : rawOf(it)); }
 /* ตรวจรูปแบบเลขเทียบค่าครั้งก่อนของมิเตอร์เดียวกัน: จำนวนหลักหน้าจุด, หลักหน้าสุด, ทศนิยม; ถ้าจำนวนหลักรวมเท่าเดิมให้เสนอย้ายจุดทศนิยมให้ */
@@ -557,14 +559,14 @@ function card(it) {
     return `<div class="card r sv" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}</div><div class="saved-row"><span>${ic("check", "s")} ${esc(sv.meter)}${m ? " · " + esc(m.name) : ""}${sv.by ? `<small class="sby"> · บันทึกโดย ${esc(sv.by)}</small>` : ""}</span><b>${esc(sv.value != null ? sv.value : "")}</b></div></div></div>`;
   }
   if (it.status === "done" && !canEdit(it)) {
-    return `<div class="card r" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}${rmb}</div><div class="raw">อ่านได้: ${esc(r.suggest_text || r.text || "—")}</div><div class="msg warn">รอ ${esc(it.user)} หรือหัวหน้า/ผู้ดูแลตรวจและบันทึก</div></div></div>`;
+    return `<div class="card r" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}${rmb}</div><div class="raw">อ่านได้: ${esc(shownText(it) || "—")}</div><div class="msg warn">รอ ${esc(it.user)} หรือหัวหน้า/ผู้ดูแลตรวจและบันทึก</div></div></div>`;
   }
   if (it.status === "done") {
     const x = evalItem(it), mid = guess(it);
     return `<div class="card r" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}${rmb}</div>
     <div class="ctl"><select class="in m">${'<option value="">— เลือกมิเตอร์ —</option>' + ["Electricity", "Water", "GAS"].map(t => `<optgroup label="${t}">` + METERS.filter(m => m.type === t).map(m => `<option value="${m.id}"${m.id === mid ? " selected" : ""}>${m.id} · ${esc(m.name)}</option>`).join("") + "</optgroup>").join("")}</select>
     <input class="in v" inputmode="decimal" value="${esc(valOf(it))}" placeholder="เลขมิเตอร์"></div>
-    <div class="raw">อ่านได้: ${esc(r.suggest_text || r.text || "—")}${r.how ? " · " + esc(r.how) : ""}</div>
+    <div class="raw">อ่านได้: ${esc(shownText(it) || "—")}${r.how ? " · " + esc(r.how) : ""}</div>
     <div class="ca">${x.html}</div></div></div>`;
   }
   return `<div class="card r" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}${rmb}</div>${it.status === "error" ? `<div class="msg bad">${esc(r.error || "")}</div>` : ""}</div></div>`;
