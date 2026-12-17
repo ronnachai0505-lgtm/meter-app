@@ -248,11 +248,6 @@ window.APP_CONFIG = {
   },
   {
    "type": "Electricity",
-   "id": "DB-43",
-   "name": "Kesai 3"
-  },
-  {
-   "type": "Electricity",
    "id": "MDB 2-1",
    "name": ""
   },
@@ -260,6 +255,11 @@ window.APP_CONFIG = {
    "type": "Electricity",
    "id": "MDB 2-2",
    "name": ""
+  },
+  {
+   "type": "Electricity",
+   "id": "DB-43",
+   "name": "Kesai 3"
   },
   {
    "type": "GAS",

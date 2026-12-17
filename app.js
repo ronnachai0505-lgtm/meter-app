@@ -124,7 +124,7 @@ const dayItems = () => items.filter(i => i.date === viewDay);
 const vis = () => ownF === "me" && me ? dayItems().filter(i => i.user === me.user) : dayItems();
 const nu = v => String(v || "").normalize("NFKC").replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D\u00AD]/g, "-").replace(/\s+/g, "");
 const RL = r => r === "admin" ? "ผู้ดูแล" : r === "lead" ? "หัวหน้า" : "พนักงาน";
-const canDel = i => !!me && (me.role === "admin" || i.user === me.user);
+const canDel = i => !!me && (me.role === "admin" || me.role === "lead" || i.user === me.user);
 const canEdit = i => !!me && (me.role === "admin" || me.role === "lead" || i.user === me.user);
 const pendN = () => items.filter(i => (i.status === "done" || i.status === "error") && canEdit(i)).length;
 function badge() { const b = document.querySelector('.tabs [data-t="send"]'); if (!b) return; let e = b.querySelector(".bdg"), n = pendN(); if (!n) { if (e) e.remove(); return; } if (!e) { e = document.createElement("i"); e.className = "bdg"; b.appendChild(e); } e.textContent = n; }
@@ -513,7 +513,12 @@ function fmtCheck(prev, str) {
   }
   return { warns, fix };
 }
+let evMemo = null;   // จำผลตรวจเฉพาะระหว่างวาดรายการรอบเดียว (paintItems เรียกซ้ำหลายจุดต่อรูป)
 function evalItem(it) {
+  if (!evMemo) return evalRaw(it);
+  let x = evMemo.get(it); if (!x) evMemo.set(it, x = evalRaw(it)); return x;
+}
+function evalRaw(it) {
   const r = it.result || {}, mid = guess(it), val = valOf(it), v = Number(val);
   let html = "", bad = false, rngBad = false;
   const msg = (k, ico, t) => html += `<div class="msg ${k}">${ic(ico, "s")}<span>${t}</span></div>`;
@@ -562,7 +567,7 @@ function card(it) {
     return `<div class="card r" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}${rmb}</div><div class="raw">อ่านได้: ${esc(shownText(it) || "—")}</div><div class="msg warn">รอ ${esc(it.user)} หรือหัวหน้า/ผู้ดูแลตรวจและบันทึก</div></div></div>`;
   }
   if (it.status === "done") {
-    const x = evalItem(it), mid = guess(it);
+    const x = dx, mid = guess(it);
     return `<div class="card r" data-id="${it.id}">${th}<div class="rb"><div class="rt">${meta}${rmb}</div>
     <div class="ctl"><select class="in m">${'<option value="">— เลือกมิเตอร์ —</option>' + ["Electricity", "Water", "GAS"].map(t => `<optgroup label="${t}">` + METERS.filter(m => m.type === t).map(m => `<option value="${m.id}"${m.id === mid ? " selected" : ""}>${m.id} · ${esc(m.name)}</option>`).join("") + "</optgroup>").join("")}</select>
     <input class="in v" inputmode="decimal" value="${esc(valOf(it))}" placeholder="เลขมิเตอร์"></div>
@@ -581,25 +586,40 @@ function paintFlt() {
   $("#flt").innerHTML = FT.map(([k, t]) => `<button class="${flt === k ? "on" : ""}" data-k="${k}">${t} ${vis().filter(FL[k]).length}</button>`).join("");
   document.querySelectorAll("#flt button").forEach(b => b.onclick = () => { flt = b.dataset.k; paintItems(); });
 }
+/* ลำดับเดียวกับหน้าสรุป: น้ำ → ก๊าซ → ไฟฟ้า แต่ละชนิดตามทะเบียนมิเตอร์; รูปที่บันทึกแล้วใช้รหัสมิเตอร์ที่บันทึกจริง */
+let rankMap = null;
+function sumRank(id) { if (!rankMap) { rankMap = new Map(); [...METERS].sort((a, b) => TORD.indexOf(a.type === "GAS" ? "Gas" : a.type) - TORD.indexOf(b.type === "GAS" ? "Gas" : b.type)).forEach((m, k) => rankMap.set(m.id, k)); } return rankMap.get(id); }
 function paintItems() {
   const L = $("#list"); if (!L) return;
   if (!window.__fltSet) { window.__fltSet = 1; if (!items.some(FL.check) && items.some(FL.ready)) flt = "ready"; }
-  const mi = it => { const g = guess(it), k = METERS.findIndex(m => m.id === g); return k < 0 ? (flt === "check" ? -1 : 9999) : k; };   // เรียงตามลำดับมิเตอร์ในแบบฟอร์ม; ยังไม่รู้มิเตอร์ → ขึ้นบนในแท็บรอยืนยัน (ให้เห็นก่อน) ไม่งั้นไว้ท้าย
+  const mi = it => { const k = sumRank(it.status === "saved" && it.saved ? it.saved.meter : guess(it)); return k === undefined ? (flt === "check" ? -1 : 9999) : k; };   // เรียงตามลำดับมิเตอร์ในแบบฟอร์ม; ยังไม่รู้มิเตอร์ → ขึ้นบนในแท็บรอยืนยัน (ให้เห็นก่อน) ไม่งั้นไว้ท้าย
   const list = vis().filter(FL[flt]).sort((a, b) => (mi(a) - mi(b)) || String(a.sent || "").localeCompare(String(b.sent || "")) || (a.id > b.id ? 1 : -1));
+  evMemo = new Map();
   paintFlt();
   const oth = items.filter(i => i.date !== viewDay && i.status !== "saved").length;
-  const dl = flt === "check" ? list.filter(canDel) : [];
+  const dl = flt === "check" || flt === "ready" ? list.filter(canDel) : [];
   const dtool = dl.length ? `<div class="brow" id="dtool" style="margin-bottom:10px"><button class="btn sec" id="dall"></button><button class="btn" id="ddel" style="background:var(--bad)"></button></div>` : "";
   L.innerHTML = dtool + (list.length ? list.map(card).join("") : '<div class="empty">ไม่มีรายการของวันที่ ' + dmy(viewDay) + '</div>') + (oth ? `<div class="hint" style="text-align:center;margin:10px 0">มีรายการค้างของวันอื่น ${oth} รูป (เปลี่ยนวันที่ด้านบนเพื่อดู)</div>` : "");
   list.forEach(wire); paintHero(); paintBar(); wireDel(dl);
+  evMemo = null;
 }
-let deleting = false;
+let deleting = false, updDel = null;
+/* ลบหลายรูป: แท็บรอยืนยันใช้ช่องติ๊กของการลบ (dsel); แท็บพร้อมบันทึกใช้ช่องติ๊กเดียวกับการบันทึก (sel) → ติ๊กแล้วเลือกได้ว่าจะบันทึกหรือลบ */
 function wireDel(dl) {
+  updDel = null;
   const A = $("#dall"), D = $("#ddel"); if (!A) return;
-  const upd = () => { const n = dl.filter(i => i.dsel).length; A.textContent = n === dl.length ? "ไม่เลือกเลย" : "เลือกทั้งหมด (" + dl.length + ")"; D.textContent = deleting ? "กำลังลบ…" : "ลบที่เลือก (" + n + ")"; D.disabled = !n || deleting; D.style.opacity = D.disabled ? .5 : 1; };
-  document.querySelectorAll("#list .dsel").forEach(c => c.onchange = () => { const it = items.find(x => x.id === c.closest(".card").dataset.id); if (it) it.dsel = c.checked; upd(); });
-  A.onclick = () => { const v = dl.filter(i => i.dsel).length !== dl.length; dl.forEach(i => i.dsel = v); document.querySelectorAll("#list .dsel").forEach(c => c.checked = v); upd(); };
-  D.onclick = async () => { const sel = dl.filter(i => i.dsel); if (!sel.length || deleting) return; if (!confirm("ลบรูปที่เลือก " + sel.length + " รูป? (ลบแล้วเอากลับไม่ได้)")) return; deleting = true; upd(); let ok = 0, bad = 0; for (const it of sel) { try { await api("remove", { id: it.id }); ok++; } catch (e) { bad++; } } deleting = false; try { await refresh(); } catch (e) {} paintItems(); toast("ลบแล้ว " + ok + " รูป" + (bad ? " · ลบไม่ได้ " + bad : ""), bad ? 1 : 0); };
+  const ready = flt === "ready", key = ready ? "sel" : "dsel", box = "#list ." + key, picked = () => dl.filter(i => i[key] && (!ready || isReady(i)));
+  const upd = () => { const n = picked().length; A.textContent = n && n === dl.length ? "ไม่เลือกเลย" : "เลือกทั้งหมด (" + dl.length + ")"; D.textContent = deleting ? "กำลังลบ…" : "ลบที่เลือก (" + n + ")"; D.disabled = !n || deleting; D.style.opacity = D.disabled ? .5 : 1; };
+  const ticks = () => document.querySelectorAll(box).forEach(c => { const it = items.find(x => x.id === c.closest(".card").dataset.id); c.checked = !!(it && it[key]); });
+  if (ready) updDel = upd; else document.querySelectorAll(box).forEach(c => c.onchange = () => { const it = items.find(x => x.id === c.closest(".card").dataset.id); if (it) it.dsel = c.checked; upd(); });
+  A.onclick = () => { const v = picked().length !== dl.length; dl.forEach(i => i[key] = v); ticks(); upd(); if (ready) paintBar(); };
+  D.onclick = async () => {
+    const sel = picked(); if (!sel.length || deleting || saving) return;
+    if (!confirm("ลบรูปที่เลือก " + sel.length + " รูป? (ลบแล้วเอากลับไม่ได้)")) return;
+    deleting = true; upd(); let ok = 0, bad = 0;
+    try { const r = await api("remove", { ids: sel.map(i => i.id) }); ok = r.n; bad = r.bad; } catch (e) { bad = sel.length; }
+    deleting = false; try { await refresh(); } catch (e) {} paintItems(); toast("ลบแล้ว " + ok + " รูป" + (bad ? " · ลบไม่ได้ " + bad : ""), bad ? 1 : 0);
+  };
   upd();
 }
 function paintHero() {
@@ -609,11 +629,12 @@ function paintHero() {
   H.innerHTML = (wk.online || !items.some(i => i.manual) ? "" : `<div class="msg warn offl">${ic("warn", "s")}<span>ระบบอ่านรูปอัตโนมัติยังไม่ตอบ รูปที่รอเกิน 2 นาทีให้กรอกเลขเองจากรูป</span></div>`) + `<div class="hero"><div><div class="eyebrow">วันนี้ ${t}</div><h2>${s}/${n} บันทึกแล้ว</h2><div class="chips"><span class="chip">รออ่าน ${w}</span><span class="chip">รอตรวจ ${rd}</span>${oth ? `<span class="chip">ของคนอื่น ${oth}</span>` : ""}</div></div>
   <svg class="ring" viewBox="0 0 92 92"><circle class="rb" cx="46" cy="46" r="38"/><circle class="rf" cx="46" cy="46" r="38" stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - pct)}"/><text x="46" y="52" text-anchor="middle">${Math.round(pct * 100)}%</text></svg></div>`;
 }
-function bulk() { const rd = items.filter(isReady); rd.forEach(i => { if (!i.sel) i.sel = false; }); return { rd, sel: rd.filter(i => i.sel), wait: items.filter(i => i.status === "done" && canEdit(i) && !isReady(i)).length, busy: items.filter(i => i.status === "waiting" || i.status === "reading").length }; }
+function bulk() { const rd = items.filter(isReady); rd.forEach(i => { if (!i.sel) i.sel = false; }); return { rd, sel: rd.filter(i => i.sel), wait: items.filter(i => i.status === "done" && canEdit(i)).length - rd.length, busy: items.filter(i => i.status === "waiting" || i.status === "reading").length }; }
 function paintBar() {
   const B = $("#barbox"); if (!B) return;
   if (tab !== "send") { B.innerHTML = ""; return; }
   const b = bulk();
+  if (updDel) updDel();
   if (!b.rd.length && !b.wait && !b.busy) { B.innerHTML = ""; return; }
   const can = b.sel.length && !saving, allSel = b.rd.length && b.sel.length === b.rd.length;
   const hint = saving ? "กำลังบันทึก…" : !b.rd.length ? `ยังไม่มีรูปพร้อมบันทึก (รอยืนยัน ${b.wait}${b.busy ? " · รออ่าน " + b.busy : ""})` : !b.sel.length ? `ติ๊กเลือกรูปที่พร้อม แล้วกดบันทึก (พร้อม ${b.rd.length} · รอยืนยัน ${b.wait}${b.busy ? " · รออ่าน " + b.busy : ""})` : `เลือก ${b.sel.length} จากพร้อม ${b.rd.length} · รอยืนยัน ${b.wait}${b.busy ? " · รออ่าน " + b.busy : ""}`;
