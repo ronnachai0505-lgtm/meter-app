@@ -102,7 +102,7 @@ function loginView(mode) {
   if ($("#p2")) $("#p2").onkeydown = e => { if (e.key === "Enter") $("#go").click(); };
 }
 function snap() { try { ls.set("msnap", JSON.stringify({ me, last, items: items.map(i => ({ id: i.id, sent: i.sent, file: i.file, date: i.date, user: i.user, status: i.status, result: i.result, saved: i.saved })) })); } catch (e) {} }
-function applyInit(j) { wk = j.worker || wk; me = { user: j.user, name: j.name, role: j.role, pend: j.pend || 0 }; last = j.last || {}; setItems(j.items || []); snap(); }
+function applyInit(j) { wk = j.worker || wk; me = { user: j.user, name: j.name, nameReq: j.nameReq || "", role: j.role, pend: j.pend || 0 }; last = j.last || {}; setItems(j.items || []); snap(); }
 async function start() {
   let cached = null; try { cached = JSON.parse(ls.get("msnap") || "null"); } catch (e) {}
   if (cached && cached.me) { me = cached.me; last = cached.last || {}; items = cached.items.map(i => Object.assign(i, { date: nd(i.date) })); render(); schedule(); }
@@ -157,7 +157,7 @@ function homeView() {
   $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${ot ? `<span class="chip">ของคนอื่น ${ot}</span>` : ""}${me.pend ? `<span class="chip">รออนุมัติ ${me.pend}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
   <button class="card modcard" data-go="send"><span class="qi">${ic("camera")}</span><div><b>ส่งรูปมิเตอร์</b><small>ถ่าย/เลือกรูป ตัวอ่านกรอกเลขให้ แล้วตรวจและบันทึกลงชีท</small></div>${ic("cr")}</button>
   <button class="card modcard" data-go="sum"><span class="qi">${ic("sheet")}</span><div><b>สรุปเลขมิเตอร์</b><small>ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom</small></div>${ic("cr")}</button>
-  ${me.role === "admin" ? `<button class="card modcard" data-go="adm"><span class="qi">${ic("users")}</span><div><b>จัดการผู้ใช้${me.pend ? ` <span class="pbadge">${me.pend}</span>` : ""}</b><small>${me.pend ? `มี ${me.pend} คนสมัครใหม่รออนุมัติ` : "อนุมัติรหัสพนักงานที่สมัครใหม่"}</small></div>${ic("cr")}</button>` : ""}`;
+  ${me.role === "admin" ? `<button class="card modcard" data-go="adm"><span class="qi">${ic("users")}</span><div><b>จัดการผู้ใช้${me.pend ? ` <span class="pbadge">${me.pend}</span>` : ""}</b><small>${me.pend ? `มี ${me.pend} รายการรออนุมัติ` : "อนุมัติรหัสพนักงานที่สมัครใหม่"}</small></div>${ic("cr")}</button>` : ""}`;
   document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { tab = b.dataset.go; render(); });
   const setChip = t => { const e = $("#hchip"); if (e && tab === "home") e.textContent = t; };
   if (homeCnt.txt && homeCnt.d === today() && Date.now() - homeCnt.t < 60000) setChip(homeCnt.txt);   // ไม่ยิงซ้ำทุกครั้งที่รายการเปลี่ยน: อ่านชีททั้งแผ่นต่อครั้ง
@@ -733,6 +733,8 @@ function openAcct() {
   <div class="seg" id="sgt">${THEMES.map(t => `<button data-v="${t}" class="${theme === t ? "on" : ""}">${TN[t]}</button>`).join("")}</div>
   <div class="sec-t" style="margin:16px 2px 6px"><span>ภาษา</span></div>
   <div class="seg wrap" id="sgl" translate="no">${I18N.LANGS.map(l => `<button data-v="${l.id}" class="${I18N.lang === l.id ? "on" : ""}">${l.name}</button>`).join("")}</div>
+  <div class="sec-t" style="margin:16px 2px 6px"><span>ชื่อที่แสดง</span></div>
+  <div id="nmbox"></div>
   <div class="sec-t" style="margin:16px 2px 6px"><span>ความปลอดภัย</span></div>
   <div class="brow wrapb"><button class="btn sm sec2" id="tpw">${ic("users", "s")}เปลี่ยนรหัสผ่าน</button>${adm ? `<button class="btn sm sec2" id="tum">${ic("users", "s")}จัดการผู้ใช้</button>` : ""}</div>
   <div id="pwf" hidden>
@@ -750,6 +752,30 @@ function openAcct() {
   $("#ac").onclick = close;
   $("#sgt").onclick = e => { const b = e.target.closest("button"); if (!b) return; theme = b.dataset.v; ls.set("mtheme", theme === "auto" ? "" : theme); applyTheme(); $("#sgt").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); };
   $("#sgl").onclick = e => { const b = e.target.closest("button"); if (!b) return; I18N.set(b.dataset.v); $("#sgl").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); };
+  const paintName = (note, good) => {
+    const B = $("#nmbox"); if (!B) return;
+    const req = me.nameReq || "";
+    B.innerHTML = `<input class="in" id="dn" maxlength="40" autocomplete="name" value="${esc(req || me.name || "")}">
+    ${req ? `<div class="msg warn">${ic("warn", "s")}<span>รอผู้ดูแลอนุมัติชื่อใหม่: <b translate="no">${esc(req)}</b></span></div>` : ""}
+    <div class="err${good ? " good" : ""}" id="ne">${esc(note || "")}</div>
+    <div class="brow wrapb"><button class="btn sm" id="nsave">${adm ? "บันทึกชื่อ" : "ส่งคำขอเปลี่ยนชื่อ"}</button>${req ? '<button class="btn sm sec" id="ncancel">ยกเลิกคำขอ</button>' : ""}</div>`;
+    const send = async name => {
+      B.querySelectorAll("button").forEach(x => x.disabled = true);
+      try {
+        const r = await api("reqName", { name }); me.name = r.name; me.nameReq = r.nameReq; snap(); paintHead();
+        paintName(r.nameReq ? "ส่งคำขอแล้ว" : name ? "เปลี่ยนชื่อแล้ว" : "ยกเลิกคำขอแล้ว", true);
+      } catch (e) { const x = $("#ne"); if (x) { x.textContent = e.message; x.className = "err"; } B.querySelectorAll("button").forEach(x => x.disabled = false); }
+    };
+    $("#nsave").onclick = () => { const v = $("#dn").value.trim(); if (v.length < 2) { $("#ne").textContent = "ชื่อต้องยาว 2-40 ตัวอักษร"; return; } send(v); };
+    if ($("#ncancel")) $("#ncancel").onclick = () => send("");
+  };
+  const paintHead = () => {
+    const h = el.querySelector(".ah h3"); if (h) h.textContent = me.name;
+    const n = document.querySelector("#acct .an"), a = document.querySelector("#acct .av"), ini1 = (me.name || me.user || "?").charAt(0).toUpperCase();
+    if (n) n.textContent = me.name; if (a) a.textContent = ini1; el.querySelector(".avatar.big").textContent = ini1;
+  };
+  paintName();
+  api("me").then(j => { if (!el.isConnected || !me) return; const typing = document.activeElement === $("#dn"); me.name = j.name; me.nameReq = j.nameReq || ""; snap(); paintHead(); if (!typing) paintName(); }).catch(() => {});
   $("#tpw").onclick = () => { const f = $("#pwf"); f.hidden = !f.hidden; if (!f.hidden) $("#op").focus(); };
   if ($("#tum")) $("#tum").onclick = () => { close(); tab = "adm"; render(); };
   $("#alo").onclick = () => { if (confirm("ออกจากระบบ?")) { close(); logout(); } };
@@ -771,7 +797,7 @@ setInterval(checkExp, 30000); document.addEventListener("visibilitychange", () =
 let admUsers = null;
 async function adminView() {
   $("#barbox").innerHTML = ""; if (!admUsers) $("#body").innerHTML = '<div class="empty">กำลังโหลด…</div>';
-  try { admUsers = (await api("users")).users.map(u => Object.assign(u, { user: String(u.user) })); me.pend = admUsers.filter(u => u.status === "pending").length; } catch (e) { if (tab === "adm") $("#body").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; return; }
+  try { admUsers = (await api("users")).users.map(u => Object.assign(u, { user: String(u.user) })); me.pend = admUsers.filter(u => u.status === "pending" || u.nameReq).length; } catch (e) { if (tab === "adm") $("#body").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; return; }
   if (tab !== "adm") return; paintAdm();
 }
 async function showQuota() {
@@ -785,16 +811,21 @@ async function showQuota() {
   } catch (e) { $("#qb").textContent = e.message; }
 }
 function paintAdm() {
-  const U = admUsers, pend = U.filter(u => u.status === "pending"), rest = U.filter(u => u.status !== "pending");
+  const U = admUsers, pend = U.filter(u => u.status === "pending"), rest = U.filter(u => u.status !== "pending"), names = rest.filter(u => u.nameReq);
   const urow = u => `<button class="urow2" data-u="${esc(u.user)}"><span class="avatar">${esc((u.name || u.user).charAt(0).toUpperCase())}</span><div class="un"><b>${esc(u.name)}</b><small>${esc(u.user)} · ${RL(u.role)}${u.status === "disabled" ? " · ปิดบัญชี" : ""}</small></div>${ic("cr")}</button>`;
   $("#body").innerHTML = `<div class="sec-t"><span>ผู้ใช้งาน</span><span class="acts"><button class="btn sm sec" id="qbtn">โควตาคลาวด์</button><button class="btn sm" id="addu">${ic("users", "s")}เพิ่มผู้ใช้</button></span></div>
   ${pend.length ? `<div class="card"><div class="sec-t" style="margin:0 0 6px"><span>รออนุมัติ (${pend.length})</span></div>${pend.map(u => `<div class="urow"><div class="un"><b>${esc(u.name)}</b><small>${esc(u.user)}</small></div><div class="ub"><button class="btn sm" data-a="ok" data-u="${esc(u.user)}">อนุมัติ</button><button class="btn sec sm" data-a="del" data-u="${esc(u.user)}">ปฏิเสธ</button></div></div>`).join("")}</div>` : ""}
+  ${names.length ? `<div class="card"><div class="sec-t" style="margin:0 0 6px"><span>คำขอเปลี่ยนชื่อ (${names.length})</span></div>${names.map(u => `<div class="urow"><div class="un"><b translate="no">${esc(u.name)} → ${esc(u.nameReq)}</b><small>${esc(u.user)}</small></div><div class="ub"><button class="btn sm" data-n="1" data-u="${esc(u.user)}">อนุมัติ</button><button class="btn sec sm" data-n="0" data-u="${esc(u.user)}">ปฏิเสธ</button></div></div>`).join("")}</div>` : ""}
   <div class="card" style="padding:4px 10px">${rest.length ? rest.map(urow).join("") : '<div class="empty">ยังไม่มีผู้ใช้</div>'}</div><div id="sheet"></div>`;
   $("#addu").onclick = () => sheet("add");
   $("#qbtn").onclick = showQuota;
   document.querySelectorAll("button[data-a]").forEach(b => b.onclick = async () => {
     const u = b.dataset.u; if (b.dataset.a === "del" && !confirm("ปฏิเสธและลบ " + u + " ?")) return;
     b.disabled = true; try { await (b.dataset.a === "ok" ? api("setUser", { target: u, status: "active" }) : api("delUser", { target: u })); await adminView(); toast(b.dataset.a === "ok" ? "อนุมัติแล้ว" : "ลบแล้ว"); } catch (e) { toast(e.message, 1); b.disabled = false; }
+  });
+  document.querySelectorAll("button[data-n]").forEach(b => b.onclick = async () => {
+    const u = U.find(x => x.user === b.dataset.u), ok = b.dataset.n === "1";
+    b.disabled = true; try { await api("decName", { target: u.user, name: u.nameReq, approve: ok }); if (u.user === String(me.user) && ok) me.name = u.nameReq; await adminView(); toast(ok ? "อนุมัติแล้ว" : "ปฏิเสธแล้ว"); } catch (e) { toast(e.message, 1); await adminView(); }
   });
   document.querySelectorAll("button.urow2").forEach(b => b.onclick = () => sheet("edit", b.dataset.u));
 }
