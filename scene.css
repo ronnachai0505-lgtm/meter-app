@@ -32,3 +32,4 @@ html[data-theme=dark] .art .wall{display:block;mix-blend-mode:screen}html[data-t
 .shine{position:absolute;top:0;bottom:0;left:0;width:28%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);transform:translateX(-140%) skewX(-18deg);animation:nsh 7s 3s ease-in-out infinite;}
 body.authpg{background:var(--loginbg) fixed}body.authpg .login{background:none;position:relative;z-index:1}
 @media (prefers-reduced-motion:reduce){#bg *{animation:none!important}.art .dr,.art .dr2,.art .rb{stroke-dashoffset:0!important}.shine{display:none}.bd{transform:translate(120px,40px)}.bd.b2{transform:translate(230px,22px)}.bd.b3{transform:translate(60px,58px)}}
+.art .lw,.art .wall,.art .beam,.art .lglow{display:none}.art .lens{fill:#E9E3C8}html[data-theme=dark] .art .lens{fill:#FFF3C4;filter:drop-shadow(0 0 4px #FFE9A0)}
