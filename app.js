@@ -68,7 +68,13 @@ async function api(action, body) {
 function logout() { tok = ""; listSig = ""; ls.del("mtok"); ls.del("msnap"); ls.del("mthumb"); me = null; clearTimeout(pollT); render(); }
 
 /* ---------- เข้าสู่ระบบ ---------- */
+function setBg(on) {
+  document.body.classList.toggle("authpg", on); const b = $("#bg"); if (!b) return;
+  if (!on) { b.innerHTML = ""; b.dataset.on = ""; return; }
+  if (b.dataset.on) return; b.dataset.on = "1"; b.innerHTML = SCENE_LOGIN;
+}
 function loginView(mode) {
+  setBg(true);
   $("#app").innerHTML = `<div class="login"><div class="lt">${langBtn()}${themeBtn()}</div><div class="logo">${ic("gauge")}</div>
   <h1>แอป<b>จดมิเตอร์</b></h1><svg class="wave" viewBox="0 0 150 12"><path d="M2 6 Q 14 -2 26 6 T 50 6 T 74 6 T 98 6 T 122 6 T 148 6"/></svg>
   <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"}</div>
@@ -140,6 +146,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && me
 /* ---------- เฟรมหลัก ---------- */
 function render() {
   if (!tok || !me) return loginView("in");
+  setBg(false);
   const tb = [["home", "home", "เมนู"], ["send", "camera", "ส่งรูป"], ["sum", "sheet", "สรุป"]].concat(me.role === "admin" ? [["adm", "users", "ผู้ใช้"]] : []);
   $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo">${ic("gauge")}</span>จดมิเตอร์</div><div class="rt2"><button class="iconbtn" id="acct" aria-label="บัญชีของฉัน"><span class="av">${esc((me.name || me.user || "?").charAt(0).toUpperCase())}</span><span class="an">${esc(me.name)}</span>${ic("cd", "s")}</button></div></div>
   <div class="view" id="body"></div><div id="barbox"></div>

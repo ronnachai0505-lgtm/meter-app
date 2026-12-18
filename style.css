@@ -268,3 +268,5 @@ label.f{font-size:.78rem;text-transform:none;letter-spacing:.01em;margin:14px 2p
 /* v57: ภาพย่อกำลังโหลด = โครงเลื่อนแสง ไม่ใช่ไอคอนรูปเสีย */
 img.th.ld{background:linear-gradient(100deg,var(--surface2) 30%,color-mix(in srgb,var(--surface2) 55%,#fff) 50%,var(--surface2) 70%);background-size:200% 100%;animation:shim 1.2s linear infinite}
 @keyframes shim{to{background-position:-200% 0}}
+
+#bg{position:fixed;left:0;right:0;bottom:0;height:clamp(190px,28vh,250px);z-index:0;pointer-events:none;overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 93%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 93%,transparent 100%)}#bg:empty{display:none}@media (min-width:600px){#bg{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 93%,transparent 100%),linear-gradient(to right,transparent 0,#000 18%,#000 82%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 93%,transparent 100%),linear-gradient(to right,transparent 0,#000 18%,#000 82%,transparent 100%);mask-composite:intersect}#bg .art{margin:0 auto}}

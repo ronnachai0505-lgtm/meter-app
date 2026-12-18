@@ -1,0 +1,34 @@
+/* ฉากหน้าล็อกอิน (ย้ายจากแอปบ่อ) */
+@keyframes nup{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}@keyframes nfin{from{opacity:0}to{opacity:1}}@keyframes ndraw{to{stroke-dashoffset:0}}
+@keyframes ndrift{from{transform:translateX(-14px)}to{transform:translateX(30px)}}@keyframes nrp{to{transform:translateX(-40px)}}@keyframes nsun{0%,100%{opacity:.5;transform:scale(.96)}50%{opacity:.85;transform:scale(1.05)}}
+@keyframes ntt{0%,15%{background-position:100% 0}60%,100%{background-position:0 0}}@keyframes nuwd{to{stroke-dashoffset:0}}@keyframes nuwm{to{transform:translateX(-50px)}}
+@keyframes nfly1{from{transform:translate(-40px,var(--y,40px))}to{transform:translate(420px,calc(var(--y,40px) - 14px))}}@keyframes nsh{0%{transform:translateX(-140%) skewX(-18deg)}35%,100%{transform:translateX(480%) skewX(-18deg)}}
+body.authpg{background:linear-gradient(#EAF4FF 0%,#CFE5FB 55%,#BBD9F6) fixed}
+html[data-theme=dark] body.authpg{background:linear-gradient(180deg,var(--bg) 35%,color-mix(in srgb,var(--brand2) 30%,var(--bg)) 100%) fixed}
+#bg{position:fixed;left:0;right:0;bottom:0;height:clamp(190px,28vh,250px);z-index:0;pointer-events:none;overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 93%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 93%,transparent 100%)}
+#bg:empty{display:none}@media (min-width:600px){#bg{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 93%,transparent 100%),linear-gradient(to right,transparent 0,#000 18%,#000 82%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 93%,transparent 100%),linear-gradient(to right,transparent 0,#000 18%,#000 82%,transparent 100%);mask-composite:intersect}#bg .art{margin:0 auto}}
+.art{display:block;width:100%;height:100%}
+.art .l,.art .m,.art .cl,.art .ci,.art .rip{fill:none;stroke:#2F5F9E;stroke-width:1.3;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}.art .m{stroke-width:.7;opacity:.5}.art .cl{fill:#fff;stroke:#9DBEE6}.art .ci{stroke:#fff}.art .rip{stroke:#fff;opacity:.5;animation:nrp 6s linear infinite}
+.art .tw{fill:#fff}.art .glass{fill:#8CBDE8;opacity:.8}.art .par{fill:#fff;stroke:#2F5F9E;stroke-width:1;vector-effect:non-scaling-stroke}.art .gr{fill:#8BC98F}.art .org{fill:#F2A93C}.art .cu{fill:#D9763A;stroke:#8A4217;stroke-width:1;vector-effect:non-scaling-stroke}.art .ring{fill:none;stroke:#D9763A;stroke-width:15}.art .ringfill{fill:#7FB3E3}.art .logo{fill:#D8252B}
+.art .dr{stroke-dasharray:1;stroke-dashoffset:1;animation:ndraw 2s .5s ease-out forwards}.art .dr2{stroke-dasharray:1;stroke-dashoffset:1;animation:ndraw 1.6s 1.1s ease-out forwards}
+.art .cl,.art .ci{animation:ndrift 16s ease-in-out infinite alternate}.art .ci{animation-duration:22s}
+.art .sun{fill:#FFF1C2;opacity:.55;transform-box:fill-box;transform-origin:center;animation:nsun 6s ease-in-out infinite}
+.art .rb{fill:none;stroke:#F6B26B;stroke-width:7;opacity:.3;stroke-dasharray:1;stroke-dashoffset:1;animation:ndraw 3s 1.6s ease-out forwards;vector-effect:non-scaling-stroke}.art .r2b{stroke:#9ED8A3;opacity:.25}
+.art .lawn{fill:#8CCB8A}.art .lawn2{fill:#79BD7B}.art .rim{fill:#E4E9EE;stroke:#9DB0C4;stroke-width:1.2;vector-effect:non-scaling-stroke}.art .water{fill:url(#wgrad)}
+.art .wsh path{fill:none;stroke:#fff;stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linecap:round;opacity:.55;animation:nrp 7s linear infinite}.art .wlight{fill:#fff;opacity:.16}
+.art .tw,.art .glass,.art .par,.art .gr,.art .org,.art .cu,.art .ring,.art .ringfill,.art image,.art .lawn,.art .lawn2,.art .rim,.art .water{animation:nfin 1.2s 1.5s both}
+.art .dgl{fill:#8CBDE8;fill-opacity:.85}
+@keyframes nfk{0%,100%{opacity:.85}45%{opacity:.5}60%{opacity:.95}}@keyframes npw{from{transform:translateX(-1.5px)}to{transform:translateX(1.5px)}}@keyframes nlgl{50%{opacity:.7}}@keyframes nbon{0%{opacity:0}8%{opacity:.7}12%{opacity:.1}20%{opacity:.85}28%{opacity:.3}42%,100%{opacity:1}}@keyframes nbeam{from{opacity:0}to{opacity:1}}@keyframes nlbx{to{opacity:.7}}.art .lgi{display:none}
+html[data-theme=dark] .art .tw{fill:#2B3652}html[data-theme=dark] .art .par{fill:#34405E;stroke:#6C84B0}html[data-theme=dark] .art .glass{fill:#14213A;opacity:1}
+html[data-theme=dark] .art .dgl{fill:#14213A;fill-opacity:1}html[data-theme=dark] .art .ringfill{fill:#1C2C4A}html[data-theme=dark] .art .lawn{fill:#1F4A35}html[data-theme=dark] .art .lawn2{fill:#1A3F2E}
+html[data-theme=dark] .art .rim{fill:#3A4660;stroke:#6C84B0}html[data-theme=dark] .art .water{opacity:.8}
+html[data-theme=dark] .art .l,html[data-theme=dark] .art .m{stroke:#6C84B0}html[data-theme=dark] .art .cl{fill:#2A3550;stroke:#44567A}html[data-theme=dark] .art .ci{stroke:#44567A}
+html[data-theme=dark] .art .org{fill:#8A6A3A}html[data-theme=dark] .art .gr{fill:#2E6B49}html[data-theme=dark] .art .sun{fill:#DDE6FF;opacity:.3}html[data-theme=dark] .art .rb{display:none}
+html[data-theme=dark] .shine{display:none}html[data-theme=dark] .birds{stroke:#9DB4DA}
+html[data-theme=dark] .art .lw{display:block;opacity:.88}html[data-theme=dark] .art .lw.fk{animation:nfk 5s ease-in-out infinite}
+
+html[data-theme=dark] .art .wall{display:block;mix-blend-mode:screen}html[data-theme=dark] .art .beam{display:block;animation:nbeam 1.2s .8s both}html[data-theme=dark] .art .lglow{display:block;animation:nbon 4s .6s both}html[data-theme=dark] .art .lens{animation:nbon 1.4s .2s both}html[data-theme=dark] .art .lgi{display:block;animation:nbon 3s .4s both,nlbx 3.5s 3.4s ease-in-out infinite alternate}
+.birds{position:absolute;left:0;top:0;width:100%;height:120px;overflow:visible}.bd{--y:40px;transform:translate(0,40px);animation:nfly1 18s linear infinite}.bd.b2{--y:22px;animation-duration:24s;animation-delay:-9s;transform:translate(0,22px)}.bd.b3{--y:58px;animation-duration:30s;animation-delay:-16s;transform:translate(0,58px)}
+.shine{position:absolute;top:0;bottom:0;left:0;width:28%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);transform:translateX(-140%) skewX(-18deg);animation:nsh 7s 3s ease-in-out infinite;}
+body.authpg{background:var(--loginbg) fixed}body.authpg .login{background:none;position:relative;z-index:1}
+@media (prefers-reduced-motion:reduce){#bg *{animation:none!important}.art .dr,.art .dr2,.art .rb{stroke-dashoffset:0!important}.shine{display:none}.bd{transform:translate(120px,40px)}.bd.b2{transform:translate(230px,22px)}.bd.b3{transform:translate(60px,58px)}}
