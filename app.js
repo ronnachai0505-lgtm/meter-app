@@ -78,12 +78,12 @@ function loginView(mode) {
   $("#app").innerHTML = `<div class="login"><div class="lt">${langBtn()}${themeBtn()}</div><div class="logo">${ic("gauge")}</div>
   <h1>แอป<b>จดมิเตอร์</b></h1><svg class="wave" viewBox="0 0 150 12"><path d="M2 6 Q 14 -2 26 6 T 50 6 T 74 6 T 98 6 T 122 6 T 148 6"/></svg>
   <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"}</div>
-  <div class="lcard">
-  <label class="f">รหัสพนักงาน</label><input class="in" id="u" autocapitalize="characters" autocomplete="username" placeholder="เช่น CH-1232 (พิมพ์ขีดกลาง - ได้)">
+  <form class="lcard" action="#" autocomplete="on" novalidate>
+  <label class="f">รหัสพนักงาน</label><input class="in" id="u" name="username" autocapitalize="characters" autocomplete="username" placeholder="เช่น CH-1232 (พิมพ์ขีดกลาง - ได้)">
   ${mode === "up" ? '<label class="f">ชื่อที่แสดง</label><input class="in" id="n" placeholder="ชื่อ-สกุล (แสดงในรายการ)">' : ""}
-  <label class="f">รหัสผ่าน</label><div class="pw"><input class="in" id="p" type="password" autocomplete="${mode === "in" ? "current-password" : "new-password"}" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="อย่างน้อย 6 ตัว"><button type="button" id="sh">แสดง</button></div>
+  <label class="f">รหัสผ่าน</label><div class="pw"><input class="in" id="p" name="password" type="password" autocomplete="${mode === "in" ? "current-password" : "new-password"}" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="อย่างน้อย 6 ตัว"><button type="button" id="sh">แสดง</button></div>
   ${mode === "up" ? '<label class="f">ยืนยันรหัสผ่านอีกครั้ง</label><input class="in" id="p2" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="พิมพ์รหัสผ่านเดิมซ้ำ">' : ""}
-  <div class="err" id="e"></div><button class="btn" id="go">${mode === "in" ? "เข้าสู่ระบบ" : "สมัคร"}</button></div>
+  <div class="err" id="e"></div><button type="submit" class="btn" id="go">${mode === "in" ? "เข้าสู่ระบบ" : "สมัคร"}</button></form>
   <button class="link" id="sw">${mode === "in" ? "ยังไม่มีบัญชี? สมัครใช้งาน" : "มีบัญชีแล้ว? เข้าสู่ระบบ"}</button></div>`;
   wireTheme();
   $("#sw").onclick = () => loginView(mode === "in" ? "up" : "in");
@@ -104,8 +104,7 @@ function loginView(mode) {
     } catch (e) { err(e.message); }
     b.disabled = false;
   };
-  $("#p").onkeydown = e => { if (e.key === "Enter" && mode === "in") $("#go").click(); };
-  if ($("#p2")) $("#p2").onkeydown = e => { if (e.key === "Enter") $("#go").click(); };
+  $(".lcard").onsubmit = e => e.preventDefault();
 }
 function snap() { try { ls.set("msnap", JSON.stringify({ me, last, items: items.map(i => ({ id: i.id, sent: i.sent, file: i.file, date: i.date, user: i.user, status: i.status, result: i.result, saved: i.saved })) })); } catch (e) {} }
 function applyInit(j) { wk = j.worker || wk; me = { user: j.user, name: j.name, nameReq: j.nameReq || "", role: j.role, pend: j.pend || 0 }; last = j.last || {}; setItems(j.items || []); snap(); }
