@@ -1245,10 +1245,16 @@ async function sxLoad() {
 }
 function sxPaint() { if ((tab !== "sx" && tab !== "sxsum") || !$("#sxbody")) return; if (sxSeg === "sum") sxPaintSum(); else sxPaintDocs(); }
 const sxFields = it => it._f || (it._f = { month: it.month, blDate: it.blDate, cDate: it.cDate, declNo: it.declNo, invDate: it.invDate, invNo: it.invNo, buyer: it.buyer, currency: it.currency, amount: it.amount == null ? "" : String(it.amount), rate: it.rate == null ? "" : String(it.rate), rateDate: it.rateDate || "", ref: it.ref });
+/* กันกรอกอัตราผิดสกุล (เคยเอาอัตรา USD ไปใส่บิล CNY) */
+function sxOdd(cur, rate) {
+  const r = Number(rate), c = String(cur || "").toUpperCase();
+  return r > 0 && ((c === "CNY" && (r < 3 || r > 8)) || (c === "USD" && (r < 25 || r > 45))) ? `อัตรา ${r} ไม่ใช่อัตราของสกุล ${c} ตรวจอีกครั้ง` : "";
+}
 function sxWarn(it) {
   const f = sxFields(it), w = [], a = Number(String(f.amount).replace(/,/g, "")), m = /^A(\d{3})\d(\d\d)(\d\d)\d+$/.exec(f.declNo || "");
   const cur = String(f.currency || "").toUpperCase(), gap = f.blDate && f.cDate ? (Date.parse(f.blDate) - Date.parse(f.cDate)) / 864e5 : 0;
   if (gap < -7 || gap > 45) w.push("วันที่ B/L ห่างจากวันที่ใบขนผิดปกติ ตรวจว่าไม่ได้สลับวันกับเดือน");
+  if (sxOdd(cur, f.rate)) w.push(sxOdd(cur, f.rate));
   if (it.note) w.push("มีโน้ตบนเอกสาร: " + it.note);
   if (f.declNo && f.declNo.length !== 14) w.push("เลขใบขนไม่ครบ 14 ตัว");
   if (m && f.cDate && (Number(m[1]) !== +f.cDate.slice(8) || m[3] !== f.cDate.slice(5, 7))) w.push("วันที่ใบขนไม่ตรงกับเลขใบขน");
@@ -1307,9 +1313,9 @@ function sxCard(it) {
   const open = sxOpen(it), f = open ? sxFields(it) : null;
   const inp = (k, l, type = "text", extra = "") => `<label class="sxf"><small>${l}</small><input class="in" data-k="${k}" type="${type}" value="${esc(f[k] || "")}" ${extra}></label>`;
   el.innerHTML = `<div class="sxh"><input type="checkbox" data-sel aria-label="เลือกรายการ" ${it._sel ? "checked" : ""}><div class="sxm" data-a="${open ? "toggle" : "edit"}"><b data-h1></b><small data-h2></small></div><div class="sxv"><b data-h3></b><small data-h4></small></div><button class="btn sm sec" data-a="${open ? "toggle" : "edit"}">${open ? (it._open ? "ปิด" : "ตรวจ/แก้") : "แก้ไข"}</button></div>
-  ${open ? `<div data-w></div><div class="err" data-err aria-live="polite"></div>
+  ${!open && sxOdd(it.currency, it.rate) ? `<div class="msg warn">${ic("warn", "s")}<span>${esc(sxOdd(it.currency, it.rate))}</span></div>` : ""}${open ? `<div data-w></div><div class="err" data-err aria-live="polite"></div>
   <div class="sxd" ${it._open ? "" : "hidden"}><div class="sxg">${inp("invNo", "เลขที่ใบกำกับ")}${inp("invDate", "วันที่ใบกำกับ", "date")}${inp("declNo", "เลขใบขน")}${inp("cDate", "วันที่ใบขน (ยื่น)", "date")}${inp("blDate", "วันที่ B/L (รถไฟ: สถานะ 0409)", "date")}${inp("buyer", "ผู้ซื้อ")}${inp("currency", "สกุลเงิน")}${inp("amount", "ยอดตามใบกำกับ", "text", 'inputmode="decimal"')}${inp("rate", "อัตรา ธปท. ซื้อเงินโอน", "text", 'inputmode="decimal"')}${inp("ref", "Reference (S/C NO)")}${inp("month", "เข้ารายงานเดือน", "month")}</div>
-  <small data-rd class="sxrd"></small><div class="sxbtn"><button class="btn sm" data-a="save">บันทึก</button><button class="btn sm sec" data-a="pdf">เปิด PDF</button><button class="btn sm sec" data-a="del">ลบ</button></div></div>` : ""}`;
+  <small data-rd class="sxrd"></small><div class="sxbtn"><button class="btn sm" data-a="save">บันทึก</button><button class="btn sm sec" data-a="rate">ดึงอัตรา ธปท.</button><button class="btn sm sec" data-a="pdf">เปิด PDF</button><button class="btn sm sec" data-a="del">ลบ</button></div></div>` : ""}`;
   const q = s => el.querySelector(s);
   const head = () => {
     const v = open ? sxFields(it) : it, a = Number(String(v.amount == null ? "" : v.amount).replace(/,/g, "")), r = Number(v.rate);
@@ -1353,6 +1359,7 @@ function sxCard(it) {
     if (a === "toggle") { it._open = !it._open; q(".sxd").hidden = !it._open; q(".sxh button").textContent = it._open ? "ปิด" : "ตรวจ/แก้"; return; }
     if (a === "edit") { it._edit = true; it._open = true; it._f = null; it._ack = false; return sxPaint(); }
     if (a === "pdf") return sxOpenPdf(it, b);
+    if (a === "rate") return getRate();
     if (sxBusy || (a === "del" && !confirm("ลบรายการ " + (it.invNo || "นี้") + " ?"))) return;
     b.disabled = true;
     try {
@@ -1399,6 +1406,7 @@ function sxPaintSum() {
   const S = sxData.items.filter(i => i.status === "saved").sort((a, b) => a.cDate.localeCompare(b.cDate) || a.invNo.localeCompare(b.invNo)), wait = sxData.items.length - S.length;
   const total = S.reduce((s, i) => s + sxBaht(i), 0);
   $("#sxbody").innerHTML = `${wait ? `<div class="msg warn">${ic("warn", "s")}<span>ยังมี ${wait} รายการรอตรวจ ยังไม่รวมในสรุปนี้</span></div>` : ""}
+  ${S.some(i => sxOdd(i.currency, i.rate)) ? `<div class="msg warn">${ic("warn", "s")}<span>มีรายการอัตราแลกเปลี่ยนผิดสกุล: ${esc(S.filter(i => sxOdd(i.currency, i.rate)).map(i => i.invNo).join(", "))} แก้ก่อนส่งออก</span></div>` : ""}
   <div class="card"><div class="drow"><span>จำนวนรายการ</span><b>${S.length}</b></div><div class="drow" style="margin:0"><span>ยอดขาย 0% (บาท)</span><b>${txFmt(total)}</b></div>
   <button class="btn" id="sxx" style="margin-top:12px" ${S.length ? "" : "disabled"}>${ic("sheet", "s")}ส่งออก Excel ภาษีขาย</button><button class="btn sm sec" id="sxtpl" style="margin:10px auto 0">อัปเดตไฟล์ต้นแบบภาษีขาย</button><input type="file" id="sxtplf" accept=".xlsx" hidden><div class="err" id="sxxe" aria-live="polite">${sxData.tpl ? "" : "ยังไม่มีไฟล์ต้นแบบ: กดอัปเดตแล้วเลือกไฟล์รายงานภาษีขาย 1 ครั้ง"}</div></div>
   ${S.map((i, n) => `<div class="card" translate="no"><div style="display:flex;justify-content:space-between;gap:10px"><b>${n + 1}. ${esc(i.invNo)}</b><b>${txFmt(sxBaht(i))}</b></div><small style="color:var(--mute)">${dmy(i.cDate)} · ${esc(i.buyer)} · ${esc(i.currency)} ${txFmt(i.amount)} × ${esc(i.rate)}</small></div>`).join("")}`;
