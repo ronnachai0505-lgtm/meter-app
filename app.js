@@ -869,12 +869,17 @@ function txFields(it) {
   if (!it._f) it._f = { date: it.date, inv: it.inv, doc: it.doc, taxId: it.taxId, branch: it.branch, seller: it.seller, amount: it.amount == null ? "" : String(it.amount), vat: it.vat == null ? "" : String(it.vat) };
   return it._f;
 }
+// เลขผู้เสียภาษีไทย 13 หลัก หลักสุดท้ายเป็นเลขตรวจสอบ
+function txTaxOk(t) { let s = 0; for (let i = 0; i < 12; i++) s += t[i] * (13 - i); return t.length === 13 && (11 - s % 11) % 10 === +t[12]; }
 function txWarn(it) {
   const f = txFields(it), a = txN(f.amount), v = txN(f.vat), w = [];
   if (a != null && v != null) {
     if (Math.abs(a * 0.07 - v) > 1) w.push("VAT ไม่เท่ากับ 7% ของยอด");
     if (it.total != null && Math.abs(a + v - it.total) > 0.05) w.push("ยอดบวก VAT ไม่ตรงกับยอดรวมในใบ");
   }
+  const t = String(f.taxId || "").replace(/\D/g, ""), doc = String(f.doc || "").replace(/\D/g, "");
+  if (t && !txTaxOk(t)) w.push("เลขผู้เสียภาษีน่าจะผิด ตรวจกับใบ");
+  if (doc && doc.length < 9) w.push("Doc. No. ไม่ครบ 9 หลัก ตรวจกับใบ");
   return w;
 }
 function txAddCard(it) {
