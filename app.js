@@ -147,19 +147,37 @@ function schedule() { clearTimeout(pollT); if (!me || isAcc()) return; const fas
 document.addEventListener("visibilitychange", () => { if (!document.hidden && me) poll(); });
 
 /* ---------- เฟรมหลัก ---------- */
+/* ทะเบียนเมนูของทุกแผนก: เพิ่มแผนกหรือเมนูใหม่ที่นี่ที่เดียว ปุ่ม "ส่งรูป/สรุป" ด้านล่างจะมีให้เลือกเอง
+   send/sum = ชื่อหน้า · show = ใครเห็น */
+const MENUS = [
+  { cls: "tech", dept: "แผนกช่าง · มิเตอร์", send: "send", sendName: "ส่งรูปมิเตอร์", sum: "sum", sumName: "สรุปเลขมิเตอร์", show: () => !isAcc() },
+  { cls: "buy", dept: "แผนกบัญชี · ภาษีซื้อ", send: "tx", sendName: "ตรวจเอกสารภาษีซื้อ", sum: "txsum", sumName: "สรุปภาษีซื้อ", show: () => hasTx() || isAcc() },
+  { cls: "sale", dept: "แผนกบัญชี · ภาษีขาย", send: "sx", sendName: "ตรวจเอกสารภาษีขาย", sum: "sxsum", sumName: "สรุปภาษีขาย", show: () => hasTx() || isAcc() }
+];
+const menus = () => MENUS.filter(m => m.show());
+function openPick(kind) {
+  if ($("#pickbg")) return;
+  const list = menus(), go = t => { tab = t; render(); };
+  if (list.length === 1) return go(list[0][kind]);
+  const el = document.createElement("div"); el.id = "pickbg"; el.className = "sheet-bg";
+  el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><h3>${kind === "send" ? "ส่งรูป / ตรวจเอกสาร ของเมนูไหน" : "ดูสรุปของเมนูไหน"}</h3>${list.map(m => `<button class="pick g-${m.cls}${tab === m[kind] ? " on" : ""}" data-go2="${m[kind]}">${ic(kind === "send" ? "camera" : "sheet")}<span><small>${m.dept}</small><b>${m[kind + "Name"]}</b></span>${m[kind] === "send" && pendN() ? `<i class="pbadge">${pendN()}</i>` : ""}${ic("cr")}</button>`).join("")}<button class="btn sec" data-x2 style="margin-top:12px">ปิด</button></div>`;
+  el.onclick = e => { const b = e.target.closest("[data-go2]"); if (b) { el.remove(); return go(b.dataset.go2); } if (e.target === el || e.target.closest("[data-x2]")) el.remove(); };
+  document.body.appendChild(el);
+}
 function render() {
   if (!tok || !me) return loginView("in");
   setBg(false);
   if (tab === "adm" && me.role !== "admin") tab = "home";
   const acc = isAcc(), isTx = ["tx", "txsum", "sx", "sxsum"].includes(tab); if (acc ? tab !== "home" && !isTx : isTx && !hasTx()) tab = "home";
-  const tb = [["home", "home", "เมนู"]].concat(acc ? [["tx", "camera", "ตรวจซื้อ"], ["txsum", "sheet", "สรุปซื้อ"], ["sx", "camera", "ตรวจขาย"], ["sxsum", "sheet", "สรุปขาย"]] : [["send", "camera", "ส่งรูป"], ["sum", "sheet", "สรุป"]], me.role === "admin" ? [["adm", "users", "ผู้ใช้"]] : []);
+  const tb = [["home", "home", "เมนู"], ["send", "camera", "ส่งรูป"], ["sum", "sheet", "สรุป"]].concat(me.role === "admin" ? [["adm", "users", "ผู้ใช้"]] : []);
+  const isOn = k => k === "send" || k === "sum" ? menus().some(m => m[k] === tab) : tab === k;
   $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo"><img src="logo-app.png" alt=""></span><span class="bn" translate="no">ChaCha APP<small class="by">by Ronnachai</small></span></div><div class="rt2"><button class="iconbtn" id="acct" aria-label="บัญชีของฉัน"><span class="av">${esc((me.name || me.user || "?").charAt(0).toUpperCase())}</span><span class="an">${esc(me.name)}</span>${ic("cd", "s")}</button></div></div>
   ${whereCard()}
   <div class="view" id="body"></div><div id="barbox"></div>
-  <nav class="tabs">${tb.map(([k, i, l]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${ic(i)}${l}${k === "send" && pendN() ? `<i class="bdg">${pendN()}</i>` : ""}</button>`).join("")}</nav>`;
+  <nav class="tabs">${tb.map(([k, i, l]) => `<button data-t="${k}" class="${isOn(k) ? "on" : ""}">${ic(i)}${l}${k === "send" && pendN() ? `<i class="bdg">${pendN()}</i>` : ""}</button>`).join("")}</nav>`;
   wireTheme();
   $("#acct").onclick = openAcct;
-  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
+  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { const k = b.dataset.t; if (k === "send" || k === "sum") return openPick(k); tab = k; render(); });
   ({ home: homeView, send: sendView, sum: sumView, adm: adminView, tx: () => txView("doc"), txsum: () => txView("sum"), sx: () => sxView("doc"), sxsum: () => sxView("sum") })[tab]();
   window.scrollTo(0, 0);
 }

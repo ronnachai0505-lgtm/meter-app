@@ -312,3 +312,7 @@ img.th.ld{background:linear-gradient(100deg,var(--surface2) 30%,color-mix(in srg
 @media(max-width:560px){.sxh{flex-wrap:wrap}.sxv{order:3;width:100%;text-align:left;padding-left:32px}}
 .g-acc{--g:#0F6E78}
 .msub{margin:6px 0 4px 6px;padding-left:12px;border-left:2px solid var(--line)}.msub-t{margin:10px 2px 2px;font-size:.85rem;font-weight:700;color:var(--g)}
+
+/* ป๊อปอัพเลือกเมนูจากปุ่มด้านล่าง */
+.sheet .pick{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;margin:8px 0;border-radius:14px;background:var(--surface2);border-left:5px solid var(--g);color:var(--g)}
+.sheet .pick span{flex:1;display:flex;flex-direction:column;line-height:1.3}.sheet .pick small{font-size:.76rem;color:var(--mute)}.sheet .pick b{color:var(--ink)}.sheet .pick.on{outline:2px solid var(--g)}
