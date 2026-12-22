@@ -135,6 +135,13 @@ const nu = v => String(v || "").normalize("NFKC").replace(/[\u2010-\u2015\u2212\
 const RL = r => r === "admin" ? "ผู้ดูแล" : r === "lead" ? "หัวหน้า" : "พนักงาน";
 const canDel = i => !!me && (me.role === "admin" || me.role === "lead" || i.user === me.user);
 const canEdit = i => !!me && (me.role === "admin" || me.role === "lead" || i.user === me.user);
+/* กล่องสถานะ "กำลังทำงาน" แบบเดียวกันทั้งแอป (อ่าน/ส่ง/นำเข้า/สร้างไฟล์) พร้อมนับเวลา */
+function busyCard(title, sub = "", k = 0, total = 0, t0 = Date.now()) {
+  return `<div class="upst busy" role="status"><div class="ust-h"><span class="spin"></span><div><b>${title}${total > 1 ? ` <span class="bn">${k}/${total}</span>` : ""}</b><small>${sub}${sub ? " · " : ""}<span data-since="${t0}">0</span> วินาที</small></div></div><div class="pbar run"><i style="width:${total > 1 ? Math.round((k - 1) / total * 100) : 0}%"></i></div></div>`;
+}
+setInterval(() => document.querySelectorAll("[data-since]").forEach(e => e.textContent = Math.round((Date.now() - e.dataset.since) / 1000)), 1000);
+const putHtml = (sel, html) => { const e = $(sel); if (e) e.innerHTML = html; };
+let txProg = "", sxProg = "";   // เก็บไว้ให้สถานะยังอยู่เมื่อหน้าวาดใหม่
 const pendN = () => items.filter(i => (i.status === "done" || i.status === "error") && canEdit(i)).length;
 function badge() { const b = document.querySelector('.tabs [data-t="send"]'); if (!b) return; let e = b.querySelector(".bdg"), n = pendN(); if (!n) { if (e) e.remove(); return; } if (!e) { e = document.createElement("i"); e.className = "bdg"; b.appendChild(e); } e.textContent = n; }
 async function poll() {
@@ -495,7 +502,7 @@ async function upload(files) {
   uploading = true; const pk = $("#pick"); if (pk) pk.disabled = true;
   const box = h => { const e = $("#okb"); if (e) e.innerHTML = h; };
   const total = files.length, date = ($("#dt") && $("#dt").value) || today(), errs = [], sm = sentMap(), seen = new Set(), t0 = Date.now(); let n = 0, sent = 0, dup = 0;
-  const busy = k => box(`<div class="upst busy"><div class="ust-h"><span class="spin"></span><div><b>กำลังส่ง <span class="bn">${k}/${total}</span></b><small>อย่าปิดหน้านี้ จนกว่าจะขึ้นว่าส่งสำเร็จ</small></div></div><div class="pbar"><i style="width:${Math.round((k - 1) / total * 100)}%"></i></div></div>`);
+  const busy = k => box(busyCard("กำลังส่งรูป", "อย่าปิดหน้านี้ จนกว่าจะขึ้นว่าส่งสำเร็จ", k, total, t0));
   try {
     for (const f of files) {
       busy(++n);
@@ -643,7 +650,9 @@ function paintItems() {
   const oth = items.filter(i => i.date !== viewDay && i.status !== "saved").length;
   const dl = flt === "check" || flt === "ready" ? list.filter(canDel) : [];
   const dtool = dl.length ? `<div class="brow" id="dtool" style="margin-bottom:10px"><button class="btn sec" id="dall"></button><button class="btn" id="ddel" style="background:var(--bad)"></button></div>` : "";
-  L.innerHTML = dtool + (list.length ? list.map(card).join("") : '<div class="empty">ไม่มีรายการของวันที่ ' + dmy(viewDay) + '</div>') + (oth ? `<div class="hint" style="text-align:center;margin:10px 0">มีรายการค้างของวันอื่น ${oth} รูป (เปลี่ยนวันที่ด้านบนเพื่อดู)</div>` : "");
+  const rd = vis().filter(i => (i.status === "waiting" || i.status === "reading") && !stale(i));
+  const reading = rd.length ? busyCard(`AI กำลังอ่านรูป ${rd.length} รูป`, "ผลจะขึ้นในรายการเอง ไม่ต้องส่งซ้ำ", 0, 0, Math.min(...rd.map(i => sentMs(i.sent) || Date.now()))) : "";
+  L.innerHTML = reading + dtool + (list.length ? list.map(card).join("") : '<div class="empty">ไม่มีรายการของวันที่ ' + dmy(viewDay) + '</div>') + (oth ? `<div class="hint" style="text-align:center;margin:10px 0">มีรายการค้างของวันอื่น ${oth} รูป (เปลี่ยนวันที่ด้านบนเพื่อดู)</div>` : "");
   list.forEach(wire); paintHero(); paintBar(); wireDel(dl);
   evMemo = null;
 }
@@ -947,7 +956,7 @@ function txPaintDocs() {
   <div class="msg${txData.ai ? " ok" : " warn"}">${ic(txData.ai ? "sheet" : "warn", "s")}<span>${txData.ai ? "เปิดอ่านด้วย AI อยู่ ตรวจทุกช่องกับรูปก่อนบันทึก" : "ยังไม่เปิดอ่านด้วย AI ส่งรูปแล้วกรอกเองได้"}</span></div>
   <div class="brow wrapb">${adm ? `<button class="btn sm sec" id="txai">${txData.ai ? "ปิดการอ่านด้วย AI" : "เปิดอ่านด้วย AI"}</button>` : ""}<button class="btn sm sec" id="tximp">นำเข้ารายชื่อผู้ขายจาก Excel</button><input type="file" id="tximpf" accept=".xlsx" hidden></div>
   <div class="hint" style="font-size:.82rem;color:var(--mute)">รายชื่อผู้ขาย ${txVendors.length} ราย · บันทึกแล้ว ${saved} ใบ</div>
-  <div class="err" id="txe"></div><div class="hint" id="txprog" style="color:var(--mute);font-size:.85rem" aria-live="polite"></div></div>
+  <div class="err" id="txe"></div><div id="txprog" aria-live="polite">${txProg}</div></div>
   <datalist id="txvl">${[...new Set(txVendors.map(v => v[0]))].map(n => `<option value="${esc(n)}"></option>`).join("")}</datalist>
   <div class="flt" id="txflt"></div><div id="txtool"></div><div id="txlist"></div>`;
   $("#txpick").onclick = () => $("#txf").click(); $("#txf").onchange = e => txUpload([...e.target.files]);
@@ -1072,12 +1081,12 @@ async function txUpload(files) {
   files = files.filter(f => /^image\//.test(f.type) || f.type === "application/pdf"); if (!files.length || txBusy) return;
   txBusy = true; const month = txMonth, fails = [], read = [];
   txFlt = "all"; txPaintList();
-  const prog = t => { const e = $("#txprog"); if (e) e.textContent = t; };
+  const t0 = Date.now(), prog = h => { txProg = h; putHtml("#txprog", h); };
   for (let i = 0; i < files.length; i++) {
-    prog(`กำลังส่ง ${i + 1}/${files.length}…`);
+    prog(busyCard("กำลังส่งไฟล์", "อย่าปิดหน้านี้", i + 1, files.length, t0));
     try {
       const pdf = files[i].type === "application/pdf";
-      if (pdf) { if (files[i].size > 10 * 1024 * 1024) throw new Error("ไฟล์ PDF เกิน 10 MB แบ่งสแกนเป็นหลายไฟล์"); prog(`AI กำลังอ่าน PDF ${i + 1}/${files.length}… อาจใช้เวลาเป็นนาที อย่าปิดหน้า`); }
+      if (pdf) { if (files[i].size > 10 * 1024 * 1024) throw new Error("ไฟล์ PDF เกิน 10 MB แบ่งสแกนเป็นหลายไฟล์"); prog(busyCard("AI กำลังอ่านไฟล์", "อาจใช้เวลาเป็นนาที อย่าปิดหน้านี้", i + 1, files.length, t0)); }
       const s = pdf ? await txDataUrl(files[i]) : await txShrink(files[i]), j = await api("tx_upload", { month, mime: pdf ? "application/pdf" : "image/jpeg", b64: s.b64 });
       const got = j.items || [j.item];
       if (pdf) { const url = URL.createObjectURL(files[i]); txFiles.set(got[0].src, Promise.resolve(url)); got.forEach(x => x._url = url); read.push(`${files[i].name}: อ่านได้ ${got.length} ใบ ตรวจว่าครบตามที่สแกน`); } else got[0]._url = s.url;
@@ -1087,7 +1096,7 @@ async function txUpload(files) {
       });
     } catch (e) { fails.push(files[i].name + ": " + e.message); }
   }
-  txBusy = false; txTick(); prog(read.join(" · "));
+  txBusy = false; txTick(); prog(read.length ? `<div class="upst ok"><small>${read.map(esc).join("<br>")}</small></div>` : "");
   const e = $("#txe"); if (e) e.textContent = fails.join(" · ");
   const f = $("#txf"); if (f) f.value = "";
 }
@@ -1213,7 +1222,7 @@ async function txFill(buf, rows, month) {
 }
 async function txExport(rows, btn) {
   const month = txData.month, say = t => { const e = $("#txxe"); if (e) e.textContent = t; };
-  btn.disabled = true; say("กำลังสร้างไฟล์…");
+  btn.disabled = true; putHtml("#txxe", busyCard("กำลังสร้างไฟล์", "รอสักครู่"));
   try {
     if (!txTpl) { const j = await api("tx_tpl"); txTpl = Uint8Array.from(atob(j.b64), c => c.charCodeAt(0)); }
     const blob = await txFill(txTpl, rows, month), a = document.createElement("a");
@@ -1225,7 +1234,7 @@ async function txExport(rows, btn) {
 }
 async function txSetTemplate(file) {
   const say = t => { const e = $("#txxe"); if (e) e.textContent = t; };
-  say("กำลังบันทึกไฟล์ต้นแบบ…");
+  putHtml("#txxe", busyCard("กำลังบันทึกไฟล์ต้นแบบ", "รอสักครู่"));
   try {
     const buf = await file.arrayBuffer();
     await txFill(buf, [], txData.month);   // ตรวจว่าใช้เป็นต้นแบบได้
@@ -1295,7 +1304,7 @@ const sxShown = () => sxData.items.filter(SXF[sxFlt]).sort((a, b) => Number(!sxO
 function sxPaintDocs() {
   if (!sxFlt) sxFlt = sxData.items.some(SXF.check) ? "check" : sxData.items.some(SXF.ready) ? "ready" : "all";
   $("#sxbody").innerHTML = `<div class="sxc"><div class="card"><div class="up" id="sxdrop">${ic("up", "big")}<b>เลือก PDF ชุดเอกสารส่งออก</b><div class="hint">ไฟล์เดียวมีหลายชุดได้ (ไม่เกิน 10 MB) · เลือกหลายไฟล์พร้อมกันหรือลากมาวางได้</div><button class="btn sm" id="sxpick" ${sxData.ai && !sxBusy ? "" : "disabled"}>${ic("camera", "s")}เลือก PDF</button></div>
-  <input type="file" id="sxf" accept="application/pdf" multiple hidden><div class="hint" id="sxprog" aria-live="polite"></div><div class="err" id="sxe" aria-live="polite"></div>
+  <input type="file" id="sxf" accept="application/pdf" multiple hidden><div id="sxprog" aria-live="polite">${sxProg}</div><div class="err" id="sxe" aria-live="polite"></div>
   <div class="msg${sxData.ai ? " ok" : " warn"}">${ic(sxData.ai ? "sheet" : "warn", "s")}<span>${sxData.ai ? "เปิดอ่านด้วย AI อยู่ ตรวจทุกช่องกับ PDF ก่อนบันทึก" : "ยังไม่ได้เปิดการอ่านด้วย AI (ให้ผู้ดูแลเปิด)"}</span></div></div>
   <div class="flt" id="sxflt">${SXFT.map(([k, t]) => `<button class="${sxFlt === k ? "on" : ""}" data-k="${k}">${t} <span data-n="${k}"></span></button>`).join("")}</div>
   <div class="sxbar"><label><input type="checkbox" id="sxall"> เลือกทั้งหมด</label><span></span><button class="btn sm" id="sxsave" disabled>บันทึกที่เลือก</button><button class="btn sm sec" id="sxdel" disabled>ลบที่เลือก</button></div>
@@ -1328,14 +1337,14 @@ async function sxBulk(kind) {
   const skip = kind === "save" ? sel.filter(sxOpen).length - list.length : 0, data = sxData, fails = [];
   sxBusy = true; sxBar(); let done = 0;
   for (const it of list) {
-    const e = $("#sxprog"); if (e) e.textContent = `กำลัง${kind === "del" ? "ลบ" : "บันทึก"} ${done + fails.length + 1}/${list.length}…`;
+    sxProg = busyCard(`กำลัง${kind === "del" ? "ลบ" : "บันทึก"}`, "อย่าปิดหน้านี้", done + fails.length + 1, list.length); putHtml("#sxprog", sxProg);
     try {
       if (kind === "del") { await api("tx_s_remove", { id: it.id }); data.items = data.items.filter(x => x !== it); }
       else { const j = await api("tx_s_save", { id: it.id, f: sxFields(it) }); Object.assign(it, j.item, { _edit: false, _f: null, _ack: false, _sel: false, _open: false }); if (it.month !== data.month) data.items = data.items.filter(x => x !== it); }
       done++;
     } catch (x) { fails.push((it.invNo || "?") + ": " + x.message); }
   }
-  sxBusy = false; sxPaint();
+  sxBusy = false; sxProg = ""; sxPaint();
   toast(`${kind === "del" ? "ลบ" : "บันทึก"}แล้ว ${done} รายการ${skip ? ` · ข้าม ${skip} ที่ยังไม่ครบ/ไม่ยืนยัน` : ""}`);
   if (fails.length) setTimeout(() => toast(fails.join(" · "), 1), 2500);
 }
@@ -1419,14 +1428,14 @@ async function sxUpload(files) {
   const say = (id, t) => { const e = $(id); if (e) e.textContent = t; };
   if ($("#sxpick")) $("#sxpick").disabled = true;
   for (let i = 0; i < files.length; i++) {
-    say("#sxprog", `AI กำลังอ่าน ${i + 1}/${files.length}… อาจใช้เวลาเป็นนาที อย่าปิดหน้า`);
+    sxProg = busyCard("AI กำลังอ่านไฟล์", `${esc(files[i].name)} · อย่าปิดหน้านี้`, i + 1, files.length); putHtml("#sxprog", sxProg);
     try {
       if (files[i].size > 10 * 1024 * 1024) throw new Error("ไฟล์ PDF เกิน 10 MB");
       const s = await txDataUrl(files[i]), j = await api("tx_s_upload", { month, mime: "application/pdf", b64: s.b64 });
       j.items.forEach(x => { got++; months.push(x.month); });
     } catch (e) { fails.push(files[i].name + ": " + e.message); }
   }
-  sxBusy = false; if (tab !== "sx") return;
+  sxBusy = false; sxProg = ""; putHtml("#sxprog", ""); if (tab !== "sx") return;
   const other = [...new Set(months.filter(m => m !== month))];
   if (got && !months.includes(month)) sxMonth = other[0];
   sxData = null; sxView("doc");
@@ -1524,7 +1533,7 @@ async function sxFill(buf, rows, month) {
 }
 async function sxExport(rows, btn) {
   const month = sxData.month, say = t => { const e = $("#sxxe"); if (e) e.textContent = t; };
-  btn.disabled = true; say("กำลังสร้างไฟล์…");
+  btn.disabled = true; putHtml("#sxxe", busyCard("กำลังสร้างไฟล์", "รอสักครู่"));
   try {
     if (!sxTpl) { const j = await api("tx_s_tpl"); sxTpl = Uint8Array.from(atob(j.b64), c => c.charCodeAt(0)); }
     const blob = await sxFill(sxTpl, rows, month), a = document.createElement("a");
@@ -1536,7 +1545,7 @@ async function sxExport(rows, btn) {
 }
 async function sxSetTemplate(file) {
   const say = t => { const e = $("#sxxe"); if (e) e.textContent = t; };
-  say("กำลังบันทึกไฟล์ต้นแบบ…");
+  putHtml("#sxxe", busyCard("กำลังบันทึกไฟล์ต้นแบบ", "รอสักครู่"));
   try {
     const buf = await file.arrayBuffer();
     await sxFill(buf, [], sxData.month);   // ตรวจว่าใช้เป็นต้นแบบได้
@@ -1577,13 +1586,13 @@ async function txReadVendors(buf) {
   return out;
 }
 async function txImport(file) {
-  const note = t => { const e = $("#txprog"); if (e) e.textContent = t; };
+  const note = t => { txProg = t ? busyCard(t, "อย่าปิดหน้านี้") : ""; putHtml("#txprog", txProg); };
   try {
-    note("กำลังอ่านไฟล์…");
+    note("กำลังอ่านไฟล์");
     const rows = await txReadVendors(await file.arrayBuffer());
     if (!rows.length) throw new Error("ไม่พบรายชื่อผู้ขายในแท็บ Master");
-    note("กำลังนำเข้า…");
-    const j = await api("tx_import", { rows }); txVendors = j.vendors; txPaint(); toast(`เพิ่มผู้ขาย ${j.added} ราย`);
+    note("กำลังนำเข้ารายชื่อ");
+    const j = await api("tx_import", { rows }); txVendors = j.vendors; note(""); txPaint(); toast(`เพิ่มผู้ขาย ${j.added} ราย`);
   } catch (e) { note(""); const x = $("#txe"); if (x) x.textContent = e.message; }
 }
 
