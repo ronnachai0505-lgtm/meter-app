@@ -297,9 +297,9 @@ img.th.ld{background:linear-gradient(100deg,var(--surface2) 30%,color-mix(in srg
 .where div{display:flex;flex-direction:column;line-height:1.25}.where small{font-size:.78rem;color:var(--mute)}.where b{font-size:1.02rem;color:var(--ink)}
 
 /* ภาษีขาย: รายการแบบกระชับ */
-.view:has(.sxc){max-width:1100px}
-.sxc>.btn{margin-bottom:4px}
-.sxbar{position:sticky;top:62px;z-index:5;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--surface);border-radius:14px;box-shadow:var(--sh);padding:8px 14px;margin:8px 0}
+
+.sxc .up .btn{margin:0 auto}
+.sxbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--surface);border-radius:14px;box-shadow:var(--sh);padding:8px 14px;margin:8px 0}
 .sxbar label{display:flex;gap:8px;align-items:center;font-weight:700}.sxbar span{flex:1;font-size:.82rem;color:var(--mute)}.sxbar .btn{width:auto;margin:0}
 .sxbar input,.sxh input[data-sel]{width:20px;height:20px;flex:none}
 .sxr{margin:8px 0;padding:10px 14px}.sxr.done{opacity:.85;border-left:4px solid var(--ok)}

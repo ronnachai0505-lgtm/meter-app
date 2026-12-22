@@ -152,7 +152,7 @@ function render() {
   setBg(false);
   if (tab === "adm" && me.role !== "admin") tab = "home";
   const acc = isAcc(), isTx = ["tx", "txsum", "sx", "sxsum"].includes(tab); if (acc ? tab !== "home" && !isTx : isTx && !hasTx()) tab = "home";
-  const tb = [["home", "home", "เมนู"]].concat(acc ? [["tx", "camera", "ส่งซื้อ"], ["txsum", "sheet", "สรุปซื้อ"], ["sx", "camera", "ส่งขาย"], ["sxsum", "sheet", "สรุปขาย"]] : [["send", "camera", "ส่งรูป"], ["sum", "sheet", "สรุป"]], me.role === "admin" ? [["adm", "users", "ผู้ใช้"]] : []);
+  const tb = [["home", "home", "เมนู"]].concat(acc ? [["tx", "camera", "ตรวจซื้อ"], ["txsum", "sheet", "สรุปซื้อ"], ["sx", "camera", "ตรวจขาย"], ["sxsum", "sheet", "สรุปขาย"]] : [["send", "camera", "ส่งรูป"], ["sum", "sheet", "สรุป"]], me.role === "admin" ? [["adm", "users", "ผู้ใช้"]] : []);
   $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo"><img src="logo-app.png" alt=""></span><span class="bn" translate="no">ChaCha APP<small class="by">by Ronnachai</small></span></div><div class="rt2"><button class="iconbtn" id="acct" aria-label="บัญชีของฉัน"><span class="av">${esc((me.name || me.user || "?").charAt(0).toUpperCase())}</span><span class="an">${esc(me.name)}</span>${ic("cd", "s")}</button></div></div>
   ${whereCard()}
   <div class="view" id="body"></div><div id="barbox"></div>
@@ -168,11 +168,11 @@ const goCard = (k, icon, title, sub) => `<button class="card modcard" data-go="$
 const menuGroup = (cls, title, cards) => `<section class="mgroup g-${cls}"><div class="sec-t">${title}</div>${cards}</section>`;
 const subGroup = (cls, title, cards) => `<div class="msub g-${cls}"><div class="msub-t">${title}</div>${cards}</div>`;
 const taxCard = () => menuGroup("acc", "แผนกบัญชี",
-  subGroup("buy", "ภาษีซื้อ", goCard("tx", "camera", "ส่งรูปใบกำกับภาษีซื้อ", "ถ่าย/เลือกรูป แล้วตรวจและบันทึก") + goCard("txsum", "sheet", "สรุปภาษีซื้อ", "สรุปรายเดือนและส่งออก Excel"))
-  + subGroup("sale", "ภาษีขาย", goCard("sx", "camera", "ส่งเอกสารขายส่งออก", "PDF ชุดส่งออก แล้วตรวจและบันทึก") + goCard("sxsum", "sheet", "สรุปภาษีขาย", "สรุปรายเดือนและส่งออก Excel")));
+  subGroup("buy", "ภาษีซื้อ", goCard("tx", "camera", "ตรวจเอกสารภาษีซื้อ", "ถ่าย/เลือกรูป แล้วตรวจและบันทึก") + goCard("txsum", "sheet", "สรุปภาษีซื้อ", "สรุปรายเดือนและส่งออก Excel"))
+  + subGroup("sale", "ภาษีขาย", goCard("sx", "camera", "ตรวจเอกสารภาษีขาย", "PDF ชุดส่งออก แล้วตรวจและบันทึก") + goCard("sxsum", "sheet", "สรุปภาษีขาย", "สรุปรายเดือนและส่งออก Excel")));
 /* การ์ดบอกว่าตอนนี้อยู่หน้าไหนของแผนกใด */
 const WHERE = { home: ["menu", "home", "เมนูหลัก", "เลือกงานที่ต้องการ"], send: ["tech", "camera", "แผนกช่าง · มิเตอร์", "ส่งรูปมิเตอร์"], sum: ["tech", "sheet", "แผนกช่าง · มิเตอร์", "สรุปเลขมิเตอร์"],
-  tx: ["buy", "camera", "แผนกบัญชี · ภาษีซื้อ", "ส่งรูปและตรวจใบกำกับ"], txsum: ["buy", "sheet", "แผนกบัญชี · ภาษีซื้อ", "สรุปภาษีซื้อ"], sx: ["sale", "camera", "แผนกบัญชี · ภาษีขาย", "ส่งเอกสารส่งออกและตรวจ"],
+  tx: ["buy", "camera", "แผนกบัญชี · ภาษีซื้อ", "ตรวจเอกสารภาษีซื้อ"], txsum: ["buy", "sheet", "แผนกบัญชี · ภาษีซื้อ", "สรุปภาษีซื้อ"], sx: ["sale", "camera", "แผนกบัญชี · ภาษีขาย", "ตรวจเอกสารภาษีขาย"],
   sxsum: ["sale", "sheet", "แผนกบัญชี · ภาษีขาย", "สรุปภาษีขาย"], adm: ["adm", "users", "ผู้ดูแลระบบ", "จัดการผู้ใช้"] };
 const whereCard = () => { const [cls, icon, dept, page] = WHERE[tab] || WHERE.home; return `<div class="where g-${cls}" role="status">${ic(icon)}<div><small>${dept}</small><b>${page}</b></div></div>`; };
 const wireGo = () => document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { tab = b.dataset.go; render(); });
@@ -1226,8 +1226,9 @@ const sxBaht = i => sxRound((i.amount || 0) * (i.rate || 0));
 function sxView(seg) {
   sxSeg = seg; if (!sxMonth) sxMonth = today().slice(0, 7);
   $("#barbox").innerHTML = "";
-  $("#body").innerHTML = `${isAcc() ? "" : `<div class="smode">${[["sx", "ส่งขาย"], ["sxsum", "สรุปขาย"]].map(([k, l]) => `<button data-x="${k}" class="${tab === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
+  $("#body").innerHTML = `${isAcc() ? "" : `<div class="smode">${[["sx", "เอกสาร"], ["sxsum", "สรุป"]].map(([k, l]) => `<button data-x="${k}" class="${tab === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
   <div class="card slim"><div class="drow" style="margin:0"><span>เดือนที่รายงาน</span><input class="in" type="month" id="sxm" value="${sxMonth}" style="height:44px"></div></div><div id="sxbody"><div class="empty">กำลังโหลด…</div></div>`;
+  $("#body").classList.toggle("wide", true);
   document.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { tab = b.dataset.x; render(); });
   $("#sxm").onchange = e => { sxMonth = e.target.value || today().slice(0, 7); sxData = null; sxView(sxSeg); };
   sxLoad();
@@ -1268,22 +1269,34 @@ function sxReady(it) {
   const f = sxFields(it);
   return !!(f.blDate && f.cDate && f.invDate && f.declNo && f.invNo && f.buyer && /^[A-Za-z]{3}$/.test(f.currency) && f.currency.toUpperCase() !== "THB" && Number(String(f.amount).replace(/,/g, "")) > 0 && Number(f.rate) > 0 && (!sxWarn(it).length || it._ack));
 }
+/* โครงหน้าเดียวกับตรวจเอกสารภาษีซื้อ: การ์ดอัปโหลด → ปุ่มกรอง → รายการ */
+const SXF = { check: i => sxOpen(i) && !sxReady(i), ready: i => sxOpen(i) && sxReady(i), saved: i => !sxOpen(i), all: () => true };
+const SXFT = [["check", "รอยืนยัน"], ["ready", "พร้อมบันทึก"], ["saved", "บันทึกแล้ว"], ["all", "ทั้งหมด"]];
+let sxFlt = "";
+const sxShown = () => sxData.items.filter(SXF[sxFlt]).sort((a, b) => Number(!sxOpen(a)) - Number(!sxOpen(b)) || (a.cDate || "9999").localeCompare(b.cDate || "9999"));
 function sxPaintDocs() {
-  const list = sxData.items.slice().sort((a, b) => Number(!sxOpen(a)) - Number(!sxOpen(b)) || (a.cDate || "9999").localeCompare(b.cDate || "9999"));
-  const wait = list.filter(sxOpen).length;
-  $("#sxbody").innerHTML = `<div class="sxc">${sxData.ai ? "" : '<div class="msg warn"><span>ยังไม่ได้เปิดการอ่านด้วย AI (ให้ผู้ดูแลเปิด)</span></div>'}
-  <button class="btn" id="sxpick" ${sxData.ai && !sxBusy ? "" : "disabled"}>${ic("camera", "s")}เลือก PDF ชุดเอกสารส่งออก</button><input type="file" id="sxf" accept="application/pdf" multiple hidden><div class="hint" id="sxprog" aria-live="polite"></div><div class="err" id="sxe" aria-live="polite"></div>
-  ${list.length ? `<div class="sxbar"><label><input type="checkbox" id="sxall"> เลือกทั้งหมด</label><span id="sxcnt">รอตรวจ ${wait} · บันทึกแล้ว ${list.length - wait}</span><button class="btn sm" id="sxsave" disabled>บันทึกที่เลือก</button><button class="btn sm sec" id="sxdel" disabled>ลบที่เลือก</button></div>` : ""}
-  <div id="sxlist">${list.length ? "" : '<div class="empty">ยังไม่มีรายการขายในเดือนนี้</div>'}</div></div>`;
+  if (!sxFlt) sxFlt = sxData.items.some(SXF.check) ? "check" : sxData.items.some(SXF.ready) ? "ready" : "all";
+  $("#sxbody").innerHTML = `<div class="sxc"><div class="card"><div class="up" id="sxdrop">${ic("up", "big")}<b>เลือก PDF ชุดเอกสารส่งออก</b><div class="hint">ไฟล์เดียวมีหลายชุดได้ (ไม่เกิน 10 MB) · เลือกหลายไฟล์พร้อมกันหรือลากมาวางได้</div><button class="btn sm" id="sxpick" ${sxData.ai && !sxBusy ? "" : "disabled"}>${ic("camera", "s")}เลือก PDF</button></div>
+  <input type="file" id="sxf" accept="application/pdf" multiple hidden><div class="hint" id="sxprog" aria-live="polite"></div><div class="err" id="sxe" aria-live="polite"></div>
+  <div class="msg${sxData.ai ? " ok" : " warn"}">${ic(sxData.ai ? "sheet" : "warn", "s")}<span>${sxData.ai ? "เปิดอ่านด้วย AI อยู่ ตรวจทุกช่องกับ PDF ก่อนบันทึก" : "ยังไม่ได้เปิดการอ่านด้วย AI (ให้ผู้ดูแลเปิด)"}</span></div></div>
+  <div class="flt" id="sxflt">${SXFT.map(([k, t]) => `<button class="${sxFlt === k ? "on" : ""}" data-k="${k}">${t} <span data-n="${k}"></span></button>`).join("")}</div>
+  <div class="sxbar"><label><input type="checkbox" id="sxall"> เลือกทั้งหมด</label><span></span><button class="btn sm" id="sxsave" disabled>บันทึกที่เลือก</button><button class="btn sm sec" id="sxdel" disabled>ลบที่เลือก</button></div>
+  <div id="sxlist"></div></div>`;
   $("#sxpick").onclick = () => $("#sxf").click(); $("#sxf").onchange = e => sxUpload([...e.target.files]);
+  const d = $("#sxdrop");
+  d.ondragover = e => { e.preventDefault(); d.classList.add("on"); }; d.ondragleave = () => d.classList.remove("on");
+  d.ondrop = e => { e.preventDefault(); d.classList.remove("on"); if (sxData.ai) sxUpload([...e.dataTransfer.files]); };
+  document.querySelectorAll("#sxflt button").forEach(b => b.onclick = () => { sxFlt = b.dataset.k; sxData.items.forEach(i => i._sel = false); sxPaint(); });
+  const list = sxShown();
   list.forEach(sxCard);
-  if (!list.length) return;
+  if (!list.length) $("#sxlist").innerHTML = `<div class="empty">${sxData.items.length ? "ไม่มีรายการในกลุ่มนี้" : "ยังไม่มีรายการขายในเดือนนี้"}</div>`;
   $("#sxall").onchange = e => { list.forEach(i => i._sel = e.target.checked); document.querySelectorAll("#sxlist [data-sel]").forEach(c => c.checked = e.target.checked); sxBar(); };
   $("#sxsave").onclick = () => sxBulk("save"); $("#sxdel").onclick = () => sxBulk("del");
   sxBar();
 }
 function sxBar() {
-  const all = sxData.items, sel = all.filter(i => i._sel), c = $("#sxall"); if (!c) return;
+  const all = sxShown(), sel = sxData.items.filter(i => i._sel), c = $("#sxall"); if (!c) return;
+  SXFT.forEach(([k]) => { const e = document.querySelector(`#sxflt [data-n="${k}"]`); if (e) e.textContent = sxData.items.filter(SXF[k]).length; });
   c.checked = sel.length > 0 && sel.length === all.length; c.indeterminate = sel.length > 0 && sel.length < all.length;
   const n = sel.filter(i => sxOpen(i) && sxReady(i)).length;
   $("#sxsave").textContent = "บันทึกที่เลือก" + (n ? ` (${n})` : ""); $("#sxsave").disabled = !n || sxBusy;
