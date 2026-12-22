@@ -154,6 +154,7 @@ function render() {
   const acc = isAcc(), isTx = ["tx", "txsum", "sx", "sxsum"].includes(tab); if (acc ? tab !== "home" && !isTx : isTx && !hasTx()) tab = "home";
   const tb = [["home", "home", "เมนู"]].concat(acc ? [["tx", "camera", "ส่งซื้อ"], ["txsum", "sheet", "สรุปซื้อ"], ["sx", "camera", "ส่งขาย"], ["sxsum", "sheet", "สรุปขาย"]] : [["send", "camera", "ส่งรูป"], ["sum", "sheet", "สรุป"]], me.role === "admin" ? [["adm", "users", "ผู้ใช้"]] : []);
   $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo"><img src="logo-app.png" alt=""></span><span class="bn" translate="no">ChaCha APP<small class="by">by Ronnachai</small></span></div><div class="rt2"><button class="iconbtn" id="acct" aria-label="บัญชีของฉัน"><span class="av">${esc((me.name || me.user || "?").charAt(0).toUpperCase())}</span><span class="an">${esc(me.name)}</span>${ic("cd", "s")}</button></div></div>
+  ${whereCard()}
   <div class="view" id="body"></div><div id="barbox"></div>
   <nav class="tabs">${tb.map(([k, i, l]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${ic(i)}${l}${k === "send" && pendN() ? `<i class="bdg">${pendN()}</i>` : ""}</button>`).join("")}</nav>`;
   wireTheme();
@@ -163,17 +164,24 @@ function render() {
   window.scrollTo(0, 0);
 }
 let homeCnt = { t: 0, d: "", txt: "" };
-const taxCard = () => `<button class="card modcard" data-go="tx"><span class="qi">${ic("camera")}</span><div><b>ส่งรูปใบกำกับภาษี</b><small>ถ่าย/เลือกรูป แล้วตรวจและบันทึก</small></div>${ic("cr")}</button><button class="card modcard" data-go="txsum"><span class="qi">${ic("sheet")}</span><div><b>สรุปภาษีซื้อ</b><small>สรุปรายเดือนและส่งออก Excel</small></div>${ic("cr")}</button><button class="card modcard" data-go="sx"><span class="qi">${ic("camera")}</span><div><b>ส่งเอกสารขายส่งออก</b><small>PDF ชุดส่งออก แล้วตรวจและบันทึก</small></div>${ic("cr")}</button><button class="card modcard" data-go="sxsum"><span class="qi">${ic("sheet")}</span><div><b>สรุปภาษีขาย</b><small>สรุปรายเดือนและส่งออก Excel</small></div>${ic("cr")}</button>`;
+const goCard = (k, icon, title, sub) => `<button class="card modcard" data-go="${k}"><span class="qi">${ic(icon)}</span><div><b>${title}</b><small>${sub}</small></div>${ic("cr")}</button>`;
+const menuGroup = (cls, title, cards) => `<section class="mgroup g-${cls}"><div class="sec-t">${title}</div>${cards}</section>`;
+const taxCard = () => menuGroup("buy", "แผนกบัญชี · ภาษีซื้อ", goCard("tx", "camera", "ส่งรูปใบกำกับภาษีซื้อ", "ถ่าย/เลือกรูป แล้วตรวจและบันทึก") + goCard("txsum", "sheet", "สรุปภาษีซื้อ", "สรุปรายเดือนและส่งออก Excel"))
+  + menuGroup("sale", "แผนกบัญชี · ภาษีขาย", goCard("sx", "camera", "ส่งเอกสารขายส่งออก", "PDF ชุดส่งออก แล้วตรวจและบันทึก") + goCard("sxsum", "sheet", "สรุปภาษีขาย", "สรุปรายเดือนและส่งออก Excel"));
+/* การ์ดบอกว่าตอนนี้อยู่หน้าไหนของแผนกใด */
+const WHERE = { home: ["menu", "home", "เมนูหลัก", "เลือกงานที่ต้องการ"], send: ["tech", "camera", "แผนกช่าง · มิเตอร์", "ส่งรูปมิเตอร์"], sum: ["tech", "sheet", "แผนกช่าง · มิเตอร์", "สรุปเลขมิเตอร์"],
+  tx: ["buy", "camera", "แผนกบัญชี · ภาษีซื้อ", "ส่งรูปและตรวจใบกำกับ"], txsum: ["buy", "sheet", "แผนกบัญชี · ภาษีซื้อ", "สรุปภาษีซื้อ"], sx: ["sale", "camera", "แผนกบัญชี · ภาษีขาย", "ส่งเอกสารส่งออกและตรวจ"],
+  sxsum: ["sale", "sheet", "แผนกบัญชี · ภาษีขาย", "สรุปภาษีขาย"], adm: ["adm", "users", "ผู้ดูแลระบบ", "จัดการผู้ใช้"] };
+const whereCard = () => { const [cls, icon, dept, page] = WHERE[tab] || WHERE.home; return `<div class="where g-${cls}" role="status">${ic(icon)}<div><small>${dept}</small><b>${page}</b></div></div>`; };
 const wireGo = () => document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { tab = b.dataset.go; render(); });
 function homeView() {
   $("#barbox").innerHTML = "";
   if (isAcc()) { $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แผนกบัญชี</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip">วันที่ ${dmy(today())}</span></div></div></div>${taxCard()}`; wireGo(); return; }
   const w = items.filter(i => i.status === "waiting" || i.status === "reading").length, ck = items.filter(i => i.status === "done").length, ot = items.filter(i => i.status === "done" && i.user !== me.user).length;
   $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow" translate="no">ChaCha APP</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${ot ? `<span class="chip">ของคนอื่น ${ot}</span>` : ""}${me.pend ? `<span class="chip">รออนุมัติ ${me.pend}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
-  <button class="card modcard" data-go="send"><span class="qi">${ic("camera")}</span><div><b>ส่งรูปมิเตอร์</b><small>ถ่าย/เลือกรูป ตัวอ่านกรอกเลขให้ แล้วตรวจและบันทึกลงชีท</small></div>${ic("cr")}</button>
-  <button class="card modcard" data-go="sum"><span class="qi">${ic("sheet")}</span><div><b>สรุปเลขมิเตอร์</b><small>ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom</small></div>${ic("cr")}</button>
-  ${me.role === "admin" ? `<button class="card modcard" data-go="adm"><span class="qi">${ic("users")}</span><div><b>จัดการผู้ใช้${me.pend ? ` <span class="pbadge">${me.pend}</span>` : ""}</b><small>${me.pend ? `มี ${me.pend} รายการรออนุมัติ` : "อนุมัติรหัสพนักงานที่สมัครใหม่"}</small></div>${ic("cr")}</button>` : ""}`;
-  if (hasTx()) $("#body").insertAdjacentHTML("beforeend", taxCard());
+  ${menuGroup("tech", "แผนกช่าง · มิเตอร์", goCard("send", "camera", "ส่งรูปมิเตอร์", "ถ่าย/เลือกรูป ตัวอ่านกรอกเลขให้ แล้วตรวจและบันทึกลงชีท") + goCard("sum", "sheet", "สรุปเลขมิเตอร์", "ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom"))}
+  ${hasTx() ? taxCard() : ""}
+  ${me.role === "admin" ? menuGroup("adm", "ผู้ดูแลระบบ", goCard("adm", "users", `จัดการผู้ใช้${me.pend ? ` <span class="pbadge">${me.pend}</span>` : ""}`, me.pend ? `มี ${me.pend} รายการรออนุมัติ` : "อนุมัติรหัสพนักงานที่สมัครใหม่")) : ""}`;
   wireGo();
   const setChip = t => { const e = $("#hchip"); if (e && tab === "home") e.textContent = t; };
   if (homeCnt.txt && homeCnt.d === today() && Date.now() - homeCnt.t < 60000) setChip(homeCnt.txt);   // ไม่ยิงซ้ำทุกครั้งที่รายการเปลี่ยน: อ่านชีททั้งแผ่นต่อครั้ง
@@ -1217,7 +1225,6 @@ function sxView(seg) {
   sxSeg = seg; if (!sxMonth) sxMonth = today().slice(0, 7);
   $("#barbox").innerHTML = "";
   $("#body").innerHTML = `${isAcc() ? "" : `<div class="smode">${[["sx", "ส่งขาย"], ["sxsum", "สรุปขาย"]].map(([k, l]) => `<button data-x="${k}" class="${tab === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
-  <h3 style="margin:4px 2px 8px">${seg === "sum" ? "สรุปภาษีขาย" : "ภาษีขาย (ส่งออก)"}</h3>
   <div class="card slim"><div class="drow" style="margin:0"><span>เดือนที่รายงาน</span><input class="in" type="month" id="sxm" value="${sxMonth}" style="height:44px"></div></div><div id="sxbody"><div class="empty">กำลังโหลด…</div></div>`;
   document.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { tab = b.dataset.x; render(); });
   $("#sxm").onchange = e => { sxMonth = e.target.value || today().slice(0, 7); sxData = null; sxView(sxSeg); };
@@ -1238,7 +1245,8 @@ function sxPaint() { if ((tab !== "sx" && tab !== "sxsum") || !$("#sxbody")) ret
 const sxFields = it => it._f || (it._f = { month: it.month, blDate: it.blDate, cDate: it.cDate, declNo: it.declNo, invDate: it.invDate, invNo: it.invNo, buyer: it.buyer, currency: it.currency, amount: it.amount == null ? "" : String(it.amount), rate: it.rate == null ? "" : String(it.rate), ref: it.ref });
 function sxWarn(it) {
   const f = sxFields(it), w = [], a = Number(String(f.amount).replace(/,/g, "")), m = /^A(\d{3})\d(\d\d)(\d\d)\d+$/.exec(f.declNo || "");
-  const cur = String(f.currency || "").toUpperCase();
+  const cur = String(f.currency || "").toUpperCase(), gap = f.blDate && f.cDate ? (Date.parse(f.blDate) - Date.parse(f.cDate)) / 864e5 : 0;
+  if (gap < -7 || gap > 45) w.push("วันที่ B/L ห่างจากวันที่ใบขนผิดปกติ ตรวจว่าไม่ได้สลับวันกับเดือน");
   if (it.note) w.push("มีโน้ตบนเอกสาร: " + it.note);
   if (f.declNo && f.declNo.length !== 14) w.push("เลขใบขนไม่ครบ 14 ตัว");
   if (m && f.cDate && (Number(m[1]) !== +f.cDate.slice(8) || m[3] !== f.cDate.slice(5, 7))) w.push("วันที่ใบขนไม่ตรงกับเลขใบขน");
