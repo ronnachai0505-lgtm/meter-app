@@ -56,7 +56,23 @@ const mById = id => METERS.find(m => m.id === id);
 const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
 let tt; const toast = (t, bad) => { const e = $("#toast"); e.textContent = t; e.className = "toast" + (bad ? " bad" : ""); e.hidden = false; clearTimeout(tt); tt = setTimeout(() => e.hidden = true, 3200); };
 
-async function api(action, body) {
+/* คำขอ "อ่านอย่างเดียว" ที่เหมือนกันและยังไม่ตอบ ใช้คำตอบร่วมกัน (กันยิงซ้ำเมื่อโหลดล่วงหน้า); คำสั่งที่แก้ข้อมูลล้างคิวนี้ */
+const READS = ["summary", "tx_list", "tx_s_list", "users"], inflight = new Map();
+function api(action, body) {
+  if (!READS.includes(action)) { if (action !== "list" && action !== "init") inflight.clear(); return apiRaw(action, body); }
+  const k = tok + action + JSON.stringify(body || {});
+  if (!inflight.has(k)) { const p = apiRaw(action, body).finally(() => { if (inflight.get(k) === p) inflight.delete(k); }); inflight.set(k, p); }
+  return inflight.get(k).then(j => JSON.parse(JSON.stringify(j)));
+}
+/* โหลดข้อมูลภาษีของเดือนนี้ไว้ล่วงหน้า ครั้งเดียวต่อการเข้าสู่ระบบ → กดเมนูแล้วเห็นทันที */
+let prefetched = "";
+function prefetch() {
+  if (!me || !hasTx() || prefetched === tok) return; prefetched = tok;
+  if (!txMonth) txMonth = today().slice(0, 7); if (!sxMonth) sxMonth = today().slice(0, 7);
+  txLoad(); sxLoad();
+}
+addEventListener("beforeunload", e => { if (uploading || txBusy || sxBusy) { e.preventDefault(); e.returnValue = ""; } });   // กันปิด/รีเฟรชระหว่างส่งไฟล์
+async function apiRaw(action, body) {
   let r;
   try { r = await fetch(C.API, { method: "POST", body: JSON.stringify(Object.assign({ action, token: tok }, body || {})) }); }
   catch (e) { throw new Error("ต่อเน็ตไม่ได้"); }
@@ -111,7 +127,7 @@ const isAcc = () => !!me && me.role !== "admin" && me.dept === "acc";   // แ�
 const DL = d => d === "acc" ? "บัญชี" : d === "all" ? "ทุกแผนก" : "ช่าง";
 const hasTx = () => !!me && (me.role === "admin" || me.dept === "all" || me.dept === "acc");
 const DOPT = sel => ["tech", "acc", "all"].map(d => `<option value="${d}"${d === sel ? " selected" : ""}>${DL(d)}</option>`).join("");
-function applyInit(j) { wk = j.worker || wk; me = { dept: j.dept || "tech", user: j.user, name: j.name, nameReq: j.nameReq || "", role: j.role, pend: j.pend || 0 }; last = j.last || {}; setItems(j.items || []); snap(); }
+function applyInit(j) { wk = j.worker || wk; me = { dept: j.dept || "tech", user: j.user, name: j.name, nameReq: j.nameReq || "", role: j.role, pend: j.pend || 0 }; last = j.last || {}; setItems(j.items || []); snap(); setTimeout(prefetch, 800); }
 async function start() {
   let cached = null; try { cached = JSON.parse(ls.get("msnap") || "null"); } catch (e) {}
   if (cached && cached.me) { me = cached.me; last = cached.last || {}; items = cached.items.map(i => Object.assign(i, { date: nd(i.date) })); render(); schedule(); }
@@ -212,18 +228,19 @@ function homeView() {
   wireGo();
   const setChip = t => { const e = $("#hchip"); if (e && tab === "home") e.textContent = t; };
   if (homeCnt.txt && homeCnt.d === today() && Date.now() - homeCnt.t < 60000) setChip(homeCnt.txt);   // ไม่ยิงซ้ำทุกครั้งที่รายการเปลี่ยน: อ่านชีททั้งแผ่นต่อครั้ง
-  else api("summary", { date: today() }).then(j => { homeCnt = { t: Date.now(), d: today(), txt: `${j.rows.filter(r => r.cur).length}/${j.rows.length} มิเตอร์ที่จดวันนี้` }; setChip(homeCnt.txt); }).catch(() => {});
+  else api("summary", { date: today() }).then(j => { sumCache[j.date] = j; homeCnt = { t: Date.now(), d: today(), txt: `${j.rows.filter(r => r.cur).length}/${j.rows.length} มิเตอร์ที่จดวันนี้` }; setChip(homeCnt.txt); }).catch(() => {});
 }
 const dmy = d => { const p = String(d).split("-"); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : d; };
-let sumDate = "", sumData = null, sumMiss = false;
+let sumDate = "", sumData = null, sumMiss = false, sumCache = {};
 const shiftD = (d, n) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 async function dayView(fresh) {
   if (!sumDate) sumDate = today();
   $("#sumhost").innerHTML = `<div class="card slim"><div class="drow" style="margin:0"><button class="x" id="dp">${ic("cl", "s")}</button><input class="in" type="date" id="sd" value="${sumDate}" style="height:44px;text-align:center"><button class="x" id="dn">${ic("cr", "s")}</button></div></div><div id="sumbody"><div class="empty">กำลังโหลด…</div></div>`;
   const go = d => { sumDate = d || today(); sumData = null; dayView(); };
   $("#dp").onclick = () => go(shiftD(sumDate, -1)); $("#dn").onclick = () => go(shiftD(sumDate, 1)); $("#sd").onchange = e => go(e.target.value);
-  try { const j = await api("summary", { date: sumDate }); if (tab !== "sum" || j.date !== sumDate) return; sumData = j; paintSum(); }
-  catch (e) { if (tab === "sum") $("#sumbody").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; }
+  const old = sumCache[sumDate]; if (old) { sumData = old; paintSum(); }   // โชว์ของเดิมก่อน แล้วค่อยดึงใหม่
+  try { const j = await api("summary", { date: sumDate }); sumCache[j.date] = j; if (tab !== "sum" || j.date !== sumDate) return; sumData = j; if (!old || JSON.stringify(old) !== JSON.stringify(j)) paintSum(); }
+  catch (e) { if (tab === "sum" && !old) $("#sumbody").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; }
 }
 /* ---------- สรุปรายเดือน / หน่วยงาน ---------- */
 const TORD = ["Water", "Gas", "Electricity"];
@@ -854,7 +871,7 @@ const txFmt = n => n == null || n === "" || isNaN(n) ? "–" : Number(n).toLocal
 const txN = v => { const s = String(v == null ? "" : v).replace(/[,\s]/g, ""); return /^-?\d+(\.\d+)?$/.test(s) ? Math.round(Number(s) * 100) / 100 : null; };
 const txSorted = () => (txData ? txData.items.slice() : []).sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || a.sent.localeCompare(b.sent));
 let txTpl = null;
-function txReset() { sxData = null; sxTpl = null; txData = null; txVendors = []; txTpl = null; txFlt = ""; }
+function txReset() { sumCache = {}; sxData = null; sxTpl = null; txData = null; txVendors = []; txTpl = null; txFlt = ""; }
 
 function txView(seg) {
   txSeg = seg; if (!txMonth) txMonth = today().slice(0, 7);
