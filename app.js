@@ -65,7 +65,7 @@ async function api(action, body) {
   if (!j.ok) { if (String(j.error).indexOf("auth:") === 0) logout(); throw new Error(j.error || "ผิดพลาด"); }
   return j;
 }
-function logout() { tok = ""; listSig = ""; ls.del("mtok"); ls.del("msnap"); ls.del("mthumb"); me = null; clearTimeout(pollT); render(); }
+function logout() { tok = ""; listSig = ""; txReset(); ls.del("mtok"); ls.del("msnap"); ls.del("mthumb"); me = null; clearTimeout(pollT); render(); }
 
 /* ---------- เข้าสู่ระบบ ---------- */
 function setBg(on) {
@@ -76,7 +76,7 @@ function setBg(on) {
 function loginView(mode) {
   setBg(true);
   $("#app").innerHTML = `<div class="login"><div class="lt">${langBtn()}${themeBtn()}</div><div class="logo">${ic("gauge")}</div>
-  <h1>แอป<b>จดมิเตอร์</b></h1><svg class="wave" viewBox="0 0 150 12"><path d="M2 6 Q 14 -2 26 6 T 50 6 T 74 6 T 98 6 T 122 6 T 148 6"/></svg>
+  <h1 class="appname" translate="no"><span>ChaCha <b>APP</b></span><small class="by">by Ronnachai</small></h1><svg class="wave" viewBox="0 0 150 12"><path d="M2 6 Q 14 -2 26 6 T 50 6 T 74 6 T 98 6 T 122 6 T 148 6"/></svg>
   <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"}</div>
   <form class="lcard" action="#" autocomplete="on" novalidate>
   <label class="f">รหัสพนักงาน</label><input class="in" id="u" name="username" autocapitalize="characters" autocomplete="username" placeholder="เช่น CH-1232 (พิมพ์ขีดกลาง - ได้)">
@@ -107,7 +107,9 @@ function loginView(mode) {
   $(".lcard").onsubmit = e => e.preventDefault();
 }
 function snap() { try { ls.set("msnap", JSON.stringify({ me, last, items: items.map(i => ({ id: i.id, sent: i.sent, file: i.file, date: i.date, user: i.user, status: i.status, result: i.result, saved: i.saved })) })); } catch (e) {} }
-function applyInit(j) { wk = j.worker || wk; me = { user: j.user, name: j.name, nameReq: j.nameReq || "", role: j.role, pend: j.pend || 0 }; last = j.last || {}; setItems(j.items || []); snap(); }
+const isAcc = () => !!me && me.role !== "admin" && me.dept === "acc";   // แผนกบัญชี: ไม่มีเมนูมิเตอร์ (ผู้ดูแลเห็นทุกแผนก)
+const DL = d => d === "acc" ? "บัญชี" : "ช่าง";
+function applyInit(j) { wk = j.worker || wk; me = { dept: j.dept || "tech", user: j.user, name: j.name, nameReq: j.nameReq || "", role: j.role, pend: j.pend || 0 }; last = j.last || {}; setItems(j.items || []); snap(); }
 async function start() {
   let cached = null; try { cached = JSON.parse(ls.get("msnap") || "null"); } catch (e) {}
   if (cached && cached.me) { me = cached.me; last = cached.last || {}; items = cached.items.map(i => Object.assign(i, { date: nd(i.date) })); render(); schedule(); }
@@ -134,37 +136,43 @@ const canEdit = i => !!me && (me.role === "admin" || me.role === "lead" || i.use
 const pendN = () => items.filter(i => (i.status === "done" || i.status === "error") && canEdit(i)).length;
 function badge() { const b = document.querySelector('.tabs [data-t="send"]'); if (!b) return; let e = b.querySelector(".bdg"), n = pendN(); if (!n) { if (e) e.remove(); return; } if (!e) { e = document.createElement("i"); e.className = "bdg"; b.appendChild(e); } e.textContent = n; }
 async function poll() {
-  if (!me) return;
+  if (!me || isAcc()) return;
   try { await refresh(); } catch (e) { schedule(); return; }
   const s2 = sigOf();
   if (s2 !== sig) { sig = s2; const a = document.activeElement, typing = a && a.closest && a.closest("#list") && /INPUT|SELECT/.test(a.tagName); if (tab === "send" && !typing) paintItems(); else if (tab === "home") homeView(); badge(); }
 }
-function schedule() { clearTimeout(pollT); if (!me) return; const fast = items.some(i => i.status === "waiting" || i.status === "reading"); pollT = setTimeout(() => { if (document.hidden) schedule(); else poll(); }, fast ? 5000 : 15000); }
+function schedule() { clearTimeout(pollT); if (!me || isAcc()) return; const fast = items.some(i => i.status === "waiting" || i.status === "reading"); pollT = setTimeout(() => { if (document.hidden) schedule(); else poll(); }, fast ? 5000 : 15000); }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && me) poll(); });
 
 /* ---------- เฟรมหลัก ---------- */
 function render() {
   if (!tok || !me) return loginView("in");
   setBg(false);
-  const tb = [["home", "home", "เมนู"], ["send", "camera", "ส่งรูป"], ["sum", "sheet", "สรุป"]].concat(me.role === "admin" ? [["adm", "users", "ผู้ใช้"]] : []);
-  $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo">${ic("gauge")}</span>จดมิเตอร์</div><div class="rt2"><button class="iconbtn" id="acct" aria-label="บัญชีของฉัน"><span class="av">${esc((me.name || me.user || "?").charAt(0).toUpperCase())}</span><span class="an">${esc(me.name)}</span>${ic("cd", "s")}</button></div></div>
+  if (tab === "adm" && me.role !== "admin") tab = "home";
+  const acc = isAcc(), isTx = tab === "tx" || tab === "txsum"; if (acc ? tab !== "home" && !isTx : isTx && me.role !== "admin") tab = "home";
+  const tb = [["home", "home", "เมนู"]].concat(acc ? [["tx", "camera", "ส่งรูป"], ["txsum", "sheet", "สรุป"]] : [["send", "camera", "ส่งรูป"], ["sum", "sheet", "สรุป"]], me.role === "admin" ? [["adm", "users", "ผู้ใช้"]] : []);
+  $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo">${ic(acc ? "sheet" : "gauge")}</span><span class="bn" translate="no">ChaCha APP<small class="by">by Ronnachai</small></span></div><div class="rt2"><button class="iconbtn" id="acct" aria-label="บัญชีของฉัน"><span class="av">${esc((me.name || me.user || "?").charAt(0).toUpperCase())}</span><span class="an">${esc(me.name)}</span>${ic("cd", "s")}</button></div></div>
   <div class="view" id="body"></div><div id="barbox"></div>
   <nav class="tabs">${tb.map(([k, i, l]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${ic(i)}${l}${k === "send" && pendN() ? `<i class="bdg">${pendN()}</i>` : ""}</button>`).join("")}</nav>`;
   wireTheme();
   $("#acct").onclick = openAcct;
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
-  ({ home: homeView, send: sendView, sum: sumView, adm: adminView })[tab]();
+  ({ home: homeView, send: sendView, sum: sumView, adm: adminView, tx: () => txView("doc"), txsum: () => txView("sum") })[tab]();
   window.scrollTo(0, 0);
 }
 let homeCnt = { t: 0, d: "", txt: "" };
+const taxCard = () => `<button class="card modcard" data-go="tx"><span class="qi">${ic("camera")}</span><div><b>ส่งรูปใบกำกับภาษี</b><small>ถ่าย/เลือกรูป แล้วตรวจและบันทึก</small></div>${ic("cr")}</button><button class="card modcard" data-go="txsum"><span class="qi">${ic("sheet")}</span><div><b>สรุปภาษีซื้อ</b><small>สรุปรายเดือนและส่งออก Excel</small></div>${ic("cr")}</button>`;
+const wireGo = () => document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { tab = b.dataset.go; render(); });
 function homeView() {
   $("#barbox").innerHTML = "";
+  if (isAcc()) { $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แผนกบัญชี</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip">วันที่ ${dmy(today())}</span></div></div></div>${taxCard()}`; wireGo(); return; }
   const w = items.filter(i => i.status === "waiting" || i.status === "reading").length, ck = items.filter(i => i.status === "done").length, ot = items.filter(i => i.status === "done" && i.user !== me.user).length;
-  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แอปจดมิเตอร์</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${ot ? `<span class="chip">ของคนอื่น ${ot}</span>` : ""}${me.pend ? `<span class="chip">รออนุมัติ ${me.pend}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
+  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow" translate="no">ChaCha APP</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${ot ? `<span class="chip">ของคนอื่น ${ot}</span>` : ""}${me.pend ? `<span class="chip">รออนุมัติ ${me.pend}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
   <button class="card modcard" data-go="send"><span class="qi">${ic("camera")}</span><div><b>ส่งรูปมิเตอร์</b><small>ถ่าย/เลือกรูป ตัวอ่านกรอกเลขให้ แล้วตรวจและบันทึกลงชีท</small></div>${ic("cr")}</button>
   <button class="card modcard" data-go="sum"><span class="qi">${ic("sheet")}</span><div><b>สรุปเลขมิเตอร์</b><small>ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom</small></div>${ic("cr")}</button>
   ${me.role === "admin" ? `<button class="card modcard" data-go="adm"><span class="qi">${ic("users")}</span><div><b>จัดการผู้ใช้${me.pend ? ` <span class="pbadge">${me.pend}</span>` : ""}</b><small>${me.pend ? `มี ${me.pend} รายการรออนุมัติ` : "อนุมัติรหัสพนักงานที่สมัครใหม่"}</small></div>${ic("cr")}</button>` : ""}`;
-  document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { tab = b.dataset.go; render(); });
+  if (me.role === "admin") $("#body").insertAdjacentHTML("beforeend", taxCard());
+  wireGo();
   const setChip = t => { const e = $("#hchip"); if (e && tab === "home") e.textContent = t; };
   if (homeCnt.txt && homeCnt.d === today() && Date.now() - homeCnt.t < 60000) setChip(homeCnt.txt);   // ไม่ยิงซ้ำทุกครั้งที่รายการเปลี่ยน: อ่านชีททั้งแผ่นต่อครั้ง
   else api("summary", { date: today() }).then(j => { homeCnt = { t: Date.now(), d: today(), txt: `${j.rows.filter(r => r.cur).length}/${j.rows.length} มิเตอร์ที่จดวันนี้` }; setChip(homeCnt.txt); }).catch(() => {});
@@ -734,7 +742,7 @@ function openAcct() {
   if ($("#acctbg")) return;
   const el = document.createElement("div"); el.id = "acctbg"; el.className = "sheet-bg";
   const ini = esc((me.name || me.user || "?").charAt(0).toUpperCase()), adm = me.role === "admin";
-  el.innerHTML = `<div class="sheet"><div class="grab"></div><div class="ah"><span class="avatar big">${ini}</span><div><h3>${esc(me.name)}</h3><div class="sub" style="color:var(--mute)">${esc(me.user)} · ${RL(me.role)}</div></div></div>
+  el.innerHTML = `<div class="sheet"><div class="grab"></div><div class="ah"><span class="avatar big">${ini}</span><div><h3>${esc(me.name)}</h3><div class="sub" style="color:var(--mute)">${esc(me.user)} · ${RL(me.role)}${adm ? "" : " · แผนก" + DL(me.dept)}</div></div></div>
   <div class="sec-t" style="margin:18px 2px 6px"><span>ธีม</span></div>
   <div class="seg" id="sgt">${THEMES.map(t => `<button data-v="${t}" class="${theme === t ? "on" : ""}">${TN[t]}</button>`).join("")}</div>
   <div class="sec-t" style="margin:16px 2px 6px"><span>ภาษา</span></div>
@@ -781,7 +789,7 @@ function openAcct() {
     if (n) n.textContent = me.name; if (a) a.textContent = ini1; el.querySelector(".avatar.big").textContent = ini1;
   };
   paintName();
-  api("me").then(j => { if (!el.isConnected || !me) return; const typing = document.activeElement === $("#dn"); me.name = j.name; me.nameReq = j.nameReq || ""; snap(); paintHead(); if (!typing) paintName(); }).catch(() => {});
+  api("me").then(j => { if (!el.isConnected || !me) return; const typing = document.activeElement === $("#dn"); me.name = j.name; me.nameReq = j.nameReq || ""; if (j.dept && j.dept !== me.dept) { el.remove(); start().catch(() => {}); return; } snap(); paintHead(); if (!typing) paintName(); }).catch(() => {});
   $("#tpw").onclick = () => { const f = $("#pwf"); f.hidden = !f.hidden; if (!f.hidden) $("#op").focus(); };
   if ($("#tum")) $("#tum").onclick = () => { close(); tab = "adm"; render(); };
   $("#alo").onclick = () => { if (confirm("ออกจากระบบ?")) { close(); logout(); } };
@@ -798,6 +806,266 @@ function openAcct() {
 function tokExpired() { try { const p = atob(tok.split(".")[0].replace(/-/g, "+").replace(/_/g, "/")).split("|"); return Number(p[1]) < Date.now(); } catch (e) { return false; } }
 function checkExp() { if (tok && me && tokExpired()) { const b = $("#acctbg"); if (b) b.remove(); logout(); } }
 setInterval(checkExp, 30000); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkExp(); });
+
+/* ---------- แผนกบัญชี: ใบกำกับภาษีซื้อ — ส่งรูป ตรวจ บันทึก สรุปรายเดือน ส่งออก Excel ตามแบบรายงานภาษีซื้อ ---------- */
+let txMonth = "", txData = null, txSeg = "doc", txVendors = [], txBusy = false;
+const TXM_TH = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+const TXM_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const txFmt = n => n == null || n === "" || isNaN(n) ? "–" : Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const txN = v => { const s = String(v == null ? "" : v).replace(/[,\s]/g, ""); return /^-?\d+(\.\d+)?$/.test(s) ? Math.round(Number(s) * 100) / 100 : null; };
+const txSorted = () => (txData ? txData.items.slice() : []).sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || a.sent.localeCompare(b.sent));
+function txReset() { txData = null; txVendors = []; }
+
+function txView(seg) {
+  txSeg = seg; if (!txMonth) txMonth = today().slice(0, 7);
+  $("#barbox").innerHTML = "";
+  $("#body").innerHTML = `${isAcc() ? "" : `<div class="smode">${[["tx", "ใบกำกับ"], ["txsum", "สรุป"]].map(([k, l]) => `<button data-x="${k}" class="${tab === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
+  <div class="card slim"><div class="drow" style="margin:0"><span>เดือนที่รายงาน</span><input class="in" type="month" id="txm" value="${txMonth}" style="height:44px"></div></div><div id="txbody"><div class="empty">กำลังโหลด…</div></div>`;
+  document.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { tab = b.dataset.x; render(); });
+  $("#txm").onchange = e => { txMonth = e.target.value || today().slice(0, 7); txData = null; txView(txSeg); };
+  txLoad();
+}
+async function txLoad() {
+  if (txData && txData.month === txMonth) txPaint();   // โชว์ของเดิมก่อน แล้วค่อยดึงใหม่
+  const m = txMonth;
+  try {
+    const j = await api("tx_list", { month: m, vendors: !txVendors.length });
+    if (j.vendors) txVendors = j.vendors;
+    const old = {}; if (txData && txData.month === m) txData.items.forEach(i => old[i.id] = i);
+    const same = txData && txData.month === m && txData.items.length === j.items.length && j.items.every(i => old[i.id] && old[i.id].status === i.status);
+    txData = { month: m, ai: j.ai, company: j.company, items: j.items.map(i => Object.assign(i, old[i.id] ? { _f: old[i.id]._f, _edit: old[i.id]._edit, _url: old[i.id]._url } : {})) };
+    const a = document.activeElement, typing = a && a.closest && a.closest("#txlist");
+    if (m === txMonth && $("#txbody") && !(same && typing)) txPaint();
+  } catch (e) { if (m === txMonth && $("#txbody") && !(txData && txData.month === m)) $("#txbody").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; }
+}
+function txPaint() { if ((tab !== "tx" && tab !== "txsum") || !$("#txbody")) return; if (txSeg === "sum") txPaintSum(); else txPaintDocs(); }
+
+/* ---------- ส่งรูปและตรวจ ---------- */
+const txPending = () => txSorted().filter(i => i.status !== "saved" || i._edit).sort((a, b) => a.sent.localeCompare(b.sent));
+function txPaintDocs() {
+  const adm = me.role === "admin", saved = txData.items.filter(i => i.status === "saved").length;
+  $("#txbody").innerHTML = `<div class="card"><div class="up" id="txdrop">${ic("up", "big")}<b>ถ่ายรูป / เลือกรูปใบกำกับภาษี</b><div class="hint">หนึ่งรูปต่อหนึ่งใบ เลือกได้หลายรูป</div>
+  <input type="file" id="txf" accept="image/&#42;" multiple hidden><button class="btn sm" id="txpick" style="margin:0 auto">${ic("camera", "s")}เลือกรูป</button></div>
+  <div class="msg${txData.ai ? " ok" : " warn"}">${ic(txData.ai ? "sheet" : "warn", "s")}<span>${txData.ai ? "เปิดอ่านด้วย AI อยู่ ตรวจทุกช่องกับรูปก่อนบันทึก" : "ยังไม่เปิดอ่านด้วย AI ส่งรูปแล้วกรอกเองได้"}</span></div>
+  <div class="brow wrapb">${adm ? `<button class="btn sm sec" id="txai">${txData.ai ? "ปิดการอ่านด้วย AI" : "เปิดอ่านด้วย AI"}</button>` : ""}<button class="btn sm sec" id="tximp">นำเข้ารายชื่อผู้ขายจาก Excel</button><input type="file" id="tximpf" accept=".xlsx" hidden></div>
+  <div class="hint" style="font-size:.82rem;color:var(--mute)">รายชื่อผู้ขาย ${txVendors.length} ราย · บันทึกแล้ว ${saved} ใบ</div>
+  <div class="err" id="txe"></div><div class="hint" id="txprog" style="color:var(--mute);font-size:.85rem" aria-live="polite"></div></div>
+  <datalist id="txvl">${[...new Set(txVendors.map(v => v[0]))].map(n => `<option value="${esc(n)}"></option>`).join("")}</datalist>
+  <div id="txlist"></div>`;
+  $("#txpick").onclick = () => $("#txf").click(); $("#txf").onchange = e => txUpload([...e.target.files]);
+  const d = $("#txdrop"); d.ondragover = e => { e.preventDefault(); d.classList.add("on"); }; d.ondragleave = () => d.classList.remove("on");
+  d.ondrop = e => { e.preventDefault(); d.classList.remove("on"); txUpload([...e.dataTransfer.files]); };
+  if ($("#txai")) $("#txai").onclick = async () => {
+    const on = !txData.ai;
+    if (on && !confirm("เปิดอ่านด้วย AI? รูปใบกำกับภาษีจะถูกส่งไปให้ Google Gemini (แบบฟรีอาจนำข้อมูลไปใช้ปรับปรุงบริการ)")) return;
+    try { const r = await api("tx_ai", { on }); txData.ai = r.ai; txPaint(); } catch (e) { toast(e.message, 1); }
+  };
+  $("#tximp").onclick = () => $("#tximpf").click(); $("#tximpf").onchange = e => e.target.files[0] && txImport(e.target.files[0]);
+  const L = txPending();
+  $("#txlist").innerHTML = L.length ? "" : '<div class="empty">ไม่มีใบที่รอตรวจในเดือนนี้</div>';
+  L.forEach(txAddCard);
+}
+function txFields(it) {
+  if (!it._f) it._f = { date: it.date, inv: it.inv, doc: it.doc, taxId: it.taxId, branch: it.branch, seller: it.seller, amount: it.amount == null ? "" : String(it.amount), vat: it.vat == null ? "" : String(it.vat) };
+  return it._f;
+}
+function txWarn(it) {
+  const f = txFields(it), a = txN(f.amount), v = txN(f.vat), w = [];
+  if (a != null && v != null) {
+    if (Math.abs(a * 0.07 - v) > 1) w.push("VAT ไม่เท่ากับ 7% ของยอด");
+    if (it.total != null && Math.abs(a + v - it.total) > 0.05) w.push("ยอดบวก VAT ไม่ตรงกับยอดรวมในใบ");
+  }
+  return w;
+}
+function txAddCard(it) {
+  const f = txFields(it), el = document.createElement("div"); el.className = "card txc"; el.dataset.id = it.id;
+  const inp = (k, label, extra) => `<label class="f">${label}</label><input class="in" data-k="${k}" value="${esc(f[k])}" ${extra || ""}>`;
+  el.innerHTML = `<div class="sec-t" style="margin:0"><span>${it.status === "saved" ? "แก้ไขใบที่บันทึกแล้ว" : "รอตรวจ"} · <span translate="no">${esc(it.user)}</span></span><span class="acts"><button class="btn sm sec" data-act="img">ดูรูป</button></span></div>
+  ${it.note ? `<div class="msg warn">${ic("warn", "s")}<span>${esc(it.note)}</span></div>` : ""}
+  ${it._url ? `<img src="${it._url}" alt="" data-act="img" style="width:100%;max-height:220px;object-fit:contain;border-radius:10px;margin-top:8px">` : ""}
+  ${inp("date", "วันที่ในใบ", 'type="date"')}${inp("inv", "เลขที่ใบกำกับ")}${inp("doc", "Doc. No. (เขียนมือ)", 'inputmode="numeric"')}
+  ${inp("taxId", "เลขผู้เสียภาษีผู้ขาย", 'inputmode="numeric" maxlength="17"')}${inp("seller", "ผู้ขาย", 'list="txvl"')}${inp("branch", "สาขา (ว่าง = สำนักงานใหญ่)", 'inputmode="numeric" maxlength="5"')}
+  ${inp("amount", "ยอดก่อน VAT", 'inputmode="decimal"')}${inp("vat", "VAT", 'inputmode="decimal"')}
+  <div class="drow" style="margin-top:10px"><span>รวม</span><b data-tot></b></div><div data-warn></div><div class="err" data-err></div>
+  <div class="brow"><button class="btn sec" data-act="del">ลบ</button><button class="btn" data-act="save">บันทึก</button></div>`;
+  $("#txlist").appendChild(el);
+  const q = s => el.querySelector(s);
+  const refresh = () => {
+    const a = txN(f.amount), v = txN(f.vat), w = txWarn(it);
+    q("[data-tot]").textContent = a != null && v != null ? txFmt(a + v) + (it.total != null ? "" : "") : "–";
+    const had = q("[data-ack]") && q("[data-ack]").checked;
+    q("[data-warn]").innerHTML = w.length ? w.map(t => `<div class="msg warn">${ic("warn", "s")}<span>${t}</span></div>`).join("") + `<label class="chk" style="display:flex;gap:8px;margin-top:8px"><input type="checkbox" data-ack ${had ? "checked" : ""}><span>ตรวจกับใบแล้ว ยอดถูกต้อง</span></label>` : "";
+  };
+  el.oninput = e => {
+    const k = e.target.dataset.k; if (!k) return; f[k] = e.target.value;
+    if (k === "taxId") {
+      const tax = f.taxId.replace(/\D/g, ""), hit = txVendors.filter(v => v[1] === tax);
+      if (tax.length === 13 && hit.length) { const h = hit.find(v => v[2] === f.branch) || hit[0]; f.seller = h[0]; q('[data-k="seller"]').value = h[0]; }
+    }
+    refresh();
+  };
+  el.onclick = async e => {
+    const act = e.target.closest("[data-act]"); if (!act) return;
+    const a = act.dataset.act;
+    if (a === "img") return txShowImg(it);
+    if (a === "del") {
+      if (!confirm("ลบใบนี้และรูป?")) return;
+      act.disabled = true;
+      try { await api("tx_remove", { id: it.id }); txData.items = txData.items.filter(x => x !== it); el.remove(); toast("ลบแล้ว"); } catch (x) { q("[data-err]").textContent = x.message; act.disabled = false; }
+      return;
+    }
+    act.disabled = true; q("[data-err]").textContent = "";
+    try {
+      const j = await api("tx_save", { id: it.id, ack: !!(q("[data-ack]") && q("[data-ack]").checked), f: Object.assign({ month: txData.month }, f) });
+      Object.assign(it, j.item, { _f: null, _edit: false });
+      const br = it.branch; if (!txVendors.some(v => v[1] === it.taxId && v[2] === br)) txVendors.push([it.seller, it.taxId, br]);
+      el.remove(); toast("บันทึกแล้ว");
+      if (!$("#txlist").children.length) $("#txlist").innerHTML = '<div class="empty">ไม่มีใบที่รอตรวจในเดือนนี้</div>';
+    } catch (x) { q("[data-err]").textContent = x.message; act.disabled = false; }
+  };
+  refresh();
+}
+async function txShowImg(it) {
+  const el = document.createElement("div"); el.className = "sheet-bg";
+  el.innerHTML = '<div class="sheet" style="max-height:92vh;overflow:auto"><div class="empty">กำลังโหลด…</div><button class="btn sec" style="margin-top:10px">ปิด</button></div>';
+  el.onclick = e => { if (e.target === el || e.target.tagName === "BUTTON") el.remove(); };
+  document.body.appendChild(el);
+  try {
+    if (!it._url) { const j = await api("tx_img", { id: it.id }); it._url = `data:${j.mime};base64,${j.b64}`; }
+    el.querySelector(".empty").outerHTML = `<img src="${it._url}" alt="" style="width:100%">`;
+  } catch (e) { const x = el.querySelector(".empty"); if (x) x.textContent = e.message; }
+}
+function txShrink(file) {   // ใบกำกับตัวอักษรเล็ก ใช้ความละเอียดสูงกว่ารูปมิเตอร์
+  return new Promise(async (res, rej) => {
+    try { const bmp = await createImageBitmap(file); const s = Math.min(1, 2200 / Math.max(bmp.width, bmp.height)); const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s); c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height); const url = c.toDataURL("image/jpeg", .88); res({ url, b64: url.split(",")[1] }); }
+    catch (e) { rej(new Error("เปิดรูปไม่ได้: " + file.name)); }
+  });
+}
+async function txUpload(files) {
+  files = files.filter(f => /^image\//.test(f.type)); if (!files.length || txBusy) return;
+  txBusy = true; const month = txMonth, fails = [];
+  const prog = t => { const e = $("#txprog"); if (e) e.textContent = t; };
+  for (let i = 0; i < files.length; i++) {
+    prog(`กำลังส่ง ${i + 1}/${files.length}…`);
+    try {
+      const s = await txShrink(files[i]), j = await api("tx_upload", { month, mime: "image/jpeg", b64: s.b64 });
+      if (txData && txData.month === month) {
+        j.item._url = s.url; txData.items.push(j.item);
+        if ($("#txlist")) { const em = $("#txlist .empty"); if (em) em.remove(); txAddCard(j.item); }
+      }
+    } catch (e) { fails.push(files[i].name + ": " + e.message); }
+  }
+  txBusy = false; prog("");
+  const e = $("#txe"); if (e) e.textContent = fails.join(" · ");
+  const f = $("#txf"); if (f) f.value = "";
+}
+
+/* ---------- สรุป ---------- */
+function txPaintSum() {
+  const S = txSorted().filter(i => i.status === "saved"), wait = txData.items.length - S.length;
+  const sum = k => S.reduce((s, i) => s + Math.round((i[k] || 0) * 100), 0) / 100, A = sum("amount"), V = sum("vat");
+  $("#txbody").innerHTML = `${wait ? `<div class="msg warn">${ic("warn", "s")}<span>ยังมี ${wait} ใบรอตรวจ ยังไม่รวมในสรุปนี้</span></div>` : ""}
+  <div class="card"><div class="drow"><span>จำนวนใบ</span><b>${S.length}</b></div><div class="drow"><span>ยอดก่อน VAT</span><b>${txFmt(A)}</b></div><div class="drow"><span>VAT</span><b>${txFmt(V)}</b></div><div class="drow" style="margin:0"><span>รวม</span><b>${txFmt(A + V)}</b></div>
+  <button class="btn" id="txx" style="margin-top:12px" ${S.length ? "" : "disabled"}>${ic("sheet", "s")}ส่งออก Excel</button></div>
+  <div id="txlist">${S.length ? S.map((i, n) => `<button class="card txr" data-id="${esc(i.id)}" style="display:block;width:100%;text-align:left" translate="no"><div style="display:flex;justify-content:space-between;gap:10px"><b>${n + 1}. ${esc(i.seller)}</b><b>${txFmt(i.amount + i.vat)}</b></div><small style="color:var(--mute)">${dmy(i.date)} · ${esc(i.inv)}${i.doc ? " · " + esc(i.doc) : ""} · ${txFmt(i.amount)} + ${txFmt(i.vat)}</small></button>`).join("") : '<div class="empty">ยังไม่มีใบที่บันทึกในเดือนนี้</div>'}</div>`;
+  $("#txx").onclick = () => txExport(S);
+  document.querySelectorAll(".txr").forEach(b => b.onclick = () => { const it = txData.items.find(x => x.id === b.dataset.id); if (!it) return; it._edit = true; it._f = null; tab = "tx"; render(); });
+}
+
+/* ส่งออกตามแท็บ "Input Tax" ของฝ่ายบัญชี: หัวรายงาน คอลัมน์ B–L ฟอนต์ Angsana New วันที่แบบ พ.ศ. และแถวรวม */
+function txXlsx(rows, month, company) {
+  const X = s => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const y = +month.slice(0, 4), m = +month.slice(5, 7), R = {};
+  const put = (r, c, xml) => { (R[r] = R[r] || []).push(xml.replace("<c ", `<c r="${c}${r}" `)); };
+  const S = (r, c, v, s) => put(r, c, v === "" || v == null ? `<c s="${s}"/>` : `<c s="${s}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`);
+  const N = (r, c, v, s) => put(r, c, `<c s="${s}"><v>${v}</v></c>`);
+  const F = (r, c, f, v, s) => put(r, c, `<c s="${s}"><f>${f}</f><v>${v}</v></c>`);
+  S(1, "B", company.th, 1); S(2, "B", company.addr, 1); S(3, "B", "รายงานภาษีซื้อ / Input Tax", 1); S(4, "B", `ประจำเดือน${TXM_TH[m - 1]}  ${y + 543} /${TXM_EN[m - 1]} ${y}`, 1);
+  S(5, "L", "เลขประจำตัวผู้เสียภาษี " + company.taxId, 2); S(6, "L", "สำนักงานใหญ่", 2);
+  const H8 = { B: "No", C: "Invoice", D: "", E: "Doc. No.", F: "Seller / Service Provider", G: "Tax ID", H: "HO", I: "Branch", J: "Amount", K: "Vat", L: "Total" }, H9 = { C: "Date", D: "No." };
+  Object.keys(H8).forEach(c => { S(8, c, H8[c], 3); S(9, c, H9[c] || "", 3); });
+  const first = 10, last = first + Math.max(rows.length, 1) - 1;
+  let A = 0, V = 0;
+  rows.forEach((x, k) => {
+    const r = first + k, serial = Math.round((Date.UTC(+x.date.slice(0, 4), +x.date.slice(5, 7) - 1, +x.date.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 864e5);
+    A += Math.round(x.amount * 100); V += Math.round(x.vat * 100);
+    N(r, "B", k + 1, 4); N(r, "C", serial, 6); S(r, "D", x.inv, 4); S(r, "E", x.doc, 4); S(r, "F", x.seller, 5); S(r, "G", x.taxId, 4);
+    S(r, "H", x.branch ? "" : "X", 4); S(r, "I", x.branch, 4); N(r, "J", x.amount, 7); N(r, "K", x.vat, 7); F(r, "L", `J${r}+K${r}`, Math.round((x.amount + x.vat) * 100) / 100, 7);
+  });
+  A /= 100; V /= 100;
+  F(7, "K", `SUM(K${first}:K${last})`, V, 7);
+  const t = last + 1;
+  ["B", "C", "D", "E", "F", "G", "H", "I"].forEach(c => S(t, c, "", 9));
+  F(t, "J", `SUM(J${first}:J${last})`, A, 8); F(t, "K", `SUM(K${first}:K${last})`, V, 8); F(t, "L", `SUM(L${first}:L${last})`, Math.round((A + V) * 100) / 100, 8);
+  const widths = [4.9, 7.3, 14.6, 30.7, 31.7, 82.4, 21.9, 8.1, 11, 21.9, 21.6, 21.1];
+  const hdr = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const sheet = `${hdr}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" zoomScale="60"><pane ySplit="9" topLeftCell="A10" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="29.25"/>
+<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${Object.keys(R).map(Number).sort((a, b) => a - b).map(r => `<row r="${r}" ht="${r === 7 ? 42 : 30}" customHeight="1">${R[r].join("")}</row>`).join("")}</sheetData>
+<mergeCells count="4">${[1, 2, 3, 4].map(r => `<mergeCell ref="B${r}:L${r}"/>`).join("")}</mergeCells><pageMargins left="0.24" right="0.24" top="0.39" bottom="0.39" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  const side = (n, s) => s ? `<${n} style="${s}"><color indexed="64"/></${n}>` : `<${n}/>`;
+  const border = (l, r, tp, b) => `<border>${side("left", l)}${side("right", r)}${side("top", tp)}${side("bottom", b)}<diagonal/></border>`;
+  const xf = (num, font, fill, bd, h) => `<xf numFmtId="${num}" fontId="${font}" fillId="${fill}" borderId="${bd}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"${h ? ` horizontal="${h}"` : ""}/></xf>`;
+  const styles = `${hdr}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="[$-1070000]d/mm/yyyy;@"/></numFmts>
+<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><sz val="20"/><name val="Angsana New"/></font><font><b/><sz val="20"/><name val="Angsana New"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor theme="5" tint="0.7999816888943144"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="4">${border()}${border("thin", "thin", "thin", "thin")}${border("medium", "medium", "medium", "medium")}${border("thin", "thin", "thin", "double")}</borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="10">${xf(0, 0, 0, 0)}${xf(0, 2, 0, 0, "center")}${xf(0, 2, 0, 0, "right")}${xf(0, 2, 2, 2, "center")}${xf(49, 1, 0, 1, "center")}${xf(49, 1, 0, 1, "left")}${xf(164, 1, 0, 1, "center")}${xf(4, 1, 0, 1, "right")}${xf(4, 1, 0, 3, "right")}${xf(0, 1, 0, 3)}</cellXfs></styleSheet>`;
+  const NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  return zipStore([
+    { name: "[Content_Types].xml", data: `${hdr}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
+    { name: "_rels/.rels", data: `${hdr}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: "xl/workbook.xml", data: `${hdr}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${NS}"><sheets><sheet name="Input Tax" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'Input Tax'!$A$1:$L$${t}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">'Input Tax'!$8:$9</definedName></definedNames></workbook>` },
+    { name: "xl/_rels/workbook.xml.rels", data: `${hdr}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${NS}/styles" Target="styles.xml"/></Relationships>` },
+    { name: "xl/styles.xml", data: styles },
+    { name: "xl/worksheets/sheet1.xml", data: sheet }
+  ]);
+}
+function txExport(rows) {
+  const blob = txXlsx(rows, txData.month, txData.company), a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = `Tax Invoice ${TXM_EN[+txData.month.slice(5) - 1].slice(0, 3)} ${txData.month.slice(0, 4)}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+
+/* ---------- นำเข้ารายชื่อผู้ขายจากแท็บ Master ของไฟล์บัญชี (อ่านในเครื่อง ส่งเฉพาะชื่อ เลขภาษี สาขา) ---------- */
+async function txUnzip(buf) {
+  const b = new Uint8Array(buf), v = new DataView(buf), dec = new TextDecoder(), files = {};
+  let e = b.length - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error("ไฟล์ไม่ใช่ Excel (.xlsx)");
+  for (let p = v.getUint32(e + 16, true), i = 0; i < v.getUint16(e + 10, true); i++) {
+    const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), skip = v.getUint16(p + 30, true) + v.getUint16(p + 32, true), lo = v.getUint32(p + 42, true);
+    const name = dec.decode(b.subarray(p + 46, p + 46 + nl)), start = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true), data = b.subarray(start, start + size);
+    files[name] = async () => method === 0 ? dec.decode(data) : new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    p += 46 + nl + skip;
+  }
+  return files;
+}
+async function txReadVendors(buf) {
+  const files = await txUnzip(buf), xml = async n => new DOMParser().parseFromString(await files[n](), "application/xml"), all = (d, t) => [...d.getElementsByTagName(t)];
+  const wb = await xml("xl/workbook.xml"), sh = all(wb, "sheet").find(s => s.getAttribute("name") === "Master");
+  if (!sh) throw new Error("ไม่พบแท็บ Master ในไฟล์");
+  const rels = await xml("xl/_rels/workbook.xml.rels"), target = all(rels, "Relationship").find(r => r.getAttribute("Id") === sh.getAttribute("r:id")).getAttribute("Target");
+  const ss = files["xl/sharedStrings.xml"] ? all(await xml("xl/sharedStrings.xml"), "si").map(si => all(si, "t").filter(t => t.parentNode.nodeName !== "rPh").map(t => t.textContent).join("")) : [];
+  const ws = await xml(target.startsWith("/") ? target.slice(1) : "xl/" + target);
+  const rows = all(ws, "row").map(r => { const o = {}; all(r, "c").forEach(c => { const t = c.getAttribute("t"), val = c.getElementsByTagName("v")[0]; const x = t === "s" ? ss[+val?.textContent] : t === "inlineStr" ? c.textContent : val ? val.textContent : ""; o[c.getAttribute("r").replace(/\d/g, "")] = String(x || "").trim(); }); return o; });
+  let col = null; const out = [];
+  rows.forEach(r => {
+    if (!col) { const k = Object.keys(r), tax = k.find(c => /tax\s*id/i.test(r[c])), name = k.find(c => /seller/i.test(r[c])), br = k.find(c => /branch/i.test(r[c])); if (tax && name) col = { tax, name, br }; return; }
+    let tax = String(r[col.tax] || "").replace(/\D/g, ""); if (tax.length === 12) tax = "0" + tax;
+    if (r[col.name] && tax.length === 13) out.push([r[col.name], tax, col.br ? r[col.br] || "" : ""]);
+  });
+  return out;
+}
+async function txImport(file) {
+  const note = t => { const e = $("#txprog"); if (e) e.textContent = t; };
+  try {
+    note("กำลังอ่านไฟล์…");
+    const rows = await txReadVendors(await file.arrayBuffer());
+    if (!rows.length) throw new Error("ไม่พบรายชื่อผู้ขายในแท็บ Master");
+    note("กำลังนำเข้า…");
+    const j = await api("tx_import", { rows }); txVendors = j.vendors; txPaint(); toast(`เพิ่มผู้ขาย ${j.added} ราย`);
+  } catch (e) { note(""); const x = $("#txe"); if (x) x.textContent = e.message; }
+}
 
 /* ---------- ผู้ดูแล ---------- */
 let admUsers = null;
@@ -818,16 +1086,16 @@ async function showQuota() {
 }
 function paintAdm() {
   const U = admUsers, pend = U.filter(u => u.status === "pending"), rest = U.filter(u => u.status !== "pending"), names = rest.filter(u => u.nameReq);
-  const urow = u => `<button class="urow2" data-u="${esc(u.user)}"><span class="avatar">${esc((u.name || u.user).charAt(0).toUpperCase())}</span><div class="un"><b>${esc(u.name)}</b><small>${esc(u.user)} · ${RL(u.role)}${u.status === "disabled" ? " · ปิดบัญชี" : ""}</small></div>${ic("cr")}</button>`;
+  const urow = u => `<button class="urow2" data-u="${esc(u.user)}"><span class="avatar">${esc((u.name || u.user).charAt(0).toUpperCase())}</span><div class="un"><b>${esc(u.name)}</b><small>${esc(u.user)} · ${RL(u.role)}${u.role === "admin" ? "" : " · " + DL(u.dept)}${u.status === "disabled" ? " · ปิดบัญชี" : ""}</small></div>${ic("cr")}</button>`;
   $("#body").innerHTML = `<div class="sec-t"><span>ผู้ใช้งาน</span><span class="acts"><button class="btn sm sec" id="qbtn">โควตาคลาวด์</button><button class="btn sm" id="addu">${ic("users", "s")}เพิ่มผู้ใช้</button></span></div>
-  ${pend.length ? `<div class="card"><div class="sec-t" style="margin:0 0 6px"><span>รออนุมัติ (${pend.length})</span></div>${pend.map(u => `<div class="urow"><div class="un"><b>${esc(u.name)}</b><small>${esc(u.user)}</small></div><div class="ub"><button class="btn sm" data-a="ok" data-u="${esc(u.user)}">อนุมัติ</button><button class="btn sec sm" data-a="del" data-u="${esc(u.user)}">ปฏิเสธ</button></div></div>`).join("")}</div>` : ""}
+  ${pend.length ? `<div class="card"><div class="sec-t" style="margin:0 0 6px"><span>รออนุมัติ (${pend.length})</span></div>${pend.map(u => `<div class="urow"><div class="un"><b>${esc(u.name)}</b><small>${esc(u.user)}</small></div><div class="ub"><select class="in pdp" aria-label="แผนก" data-u="${esc(u.user)}" style="width:auto;height:38px"><option value="tech">ช่าง</option><option value="acc">บัญชี</option></select><button class="btn sm" data-a="ok" data-u="${esc(u.user)}">อนุมัติ</button><button class="btn sec sm" data-a="del" data-u="${esc(u.user)}">ปฏิเสธ</button></div></div>`).join("")}</div>` : ""}
   ${names.length ? `<div class="card"><div class="sec-t" style="margin:0 0 6px"><span>คำขอเปลี่ยนชื่อ (${names.length})</span></div>${names.map(u => `<div class="urow"><div class="un"><b translate="no">${esc(u.name)} → ${esc(u.nameReq)}</b><small>${esc(u.user)}</small></div><div class="ub"><button class="btn sm" data-n="1" data-u="${esc(u.user)}">อนุมัติ</button><button class="btn sec sm" data-n="0" data-u="${esc(u.user)}">ปฏิเสธ</button></div></div>`).join("")}</div>` : ""}
   <div class="card" style="padding:4px 10px">${rest.length ? rest.map(urow).join("") : '<div class="empty">ยังไม่มีผู้ใช้</div>'}</div><div id="sheet"></div>`;
   $("#addu").onclick = () => sheet("add");
   $("#qbtn").onclick = showQuota;
   document.querySelectorAll("button[data-a]").forEach(b => b.onclick = async () => {
     const u = b.dataset.u; if (b.dataset.a === "del" && !confirm("ปฏิเสธและลบ " + u + " ?")) return;
-    b.disabled = true; try { await (b.dataset.a === "ok" ? api("setUser", { target: u, status: "active" }) : api("delUser", { target: u })); await adminView(); toast(b.dataset.a === "ok" ? "อนุมัติแล้ว" : "ลบแล้ว"); } catch (e) { toast(e.message, 1); b.disabled = false; }
+    b.disabled = true; try { await (b.dataset.a === "ok" ? api("setUser", { target: u, status: "active", dept: b.parentNode.querySelector(".pdp").value }) : api("delUser", { target: u })); await adminView(); toast(b.dataset.a === "ok" ? "อนุมัติแล้ว" : "ลบแล้ว"); } catch (e) { toast(e.message, 1); b.disabled = false; }
   });
   document.querySelectorAll("button[data-n]").forEach(b => b.onclick = async () => {
     const u = U.find(x => x.user === b.dataset.u), ok = b.dataset.n === "1";
@@ -845,16 +1113,18 @@ function sheet(kind, code) {
     <label class="f">ชื่อที่แสดง</label><input class="in" id="nn" placeholder="ชื่อ-สกุล">
     <label class="f">รหัสผ่านเริ่มต้น (อย่างน้อย 6 ตัว)</label><input class="in" id="np" type="text" autocomplete="off">
     <label class="f">ระดับ</label><select class="in" id="nr"><option value="user">พนักงาน</option><option value="lead">หัวหน้า</option><option value="admin">ผู้ดูแล</option></select>
+    <label class="f">แผนก</label><select class="in" id="ndp"><option value="tech">ช่าง</option><option value="acc">บัญชี</option></select>
     <div class="err" id="se"></div><div class="brow"><button class="btn sec" id="c">ยกเลิก</button><button class="btn" id="s">เพิ่ม</button></div></div></div>`;
-    $("#c").onclick = close; $("#s").onclick = () => act(() => api("addUser", { user: $("#nu").value, name: $("#nn").value, pass: $("#np").value, role: $("#nr").value }), "เพิ่มผู้ใช้แล้ว");
+    $("#c").onclick = close; $("#s").onclick = () => act(() => api("addUser", { user: $("#nu").value, name: $("#nn").value, pass: $("#np").value, role: $("#nr").value, dept: $("#ndp").value }), "เพิ่มผู้ใช้แล้ว");
     return;
   }
   el.innerHTML = `<div class="sheet-bg"><div class="sheet"><h3>${esc(u.name)}</h3><div class="sub" style="color:var(--mute);margin-bottom:8px">${esc(u.user)} · ${RL(u.role)} · ${u.status === "active" ? "ใช้งานอยู่" : "ปิดบัญชี"}</div>
   ${self ? '<div class="msg warn">นี่คือบัญชีของคุณ เปลี่ยนสิทธิ์/ปิด/ลบตัวเองไม่ได้</div>' : `${["user", "lead", "admin"].filter(r => r !== u.role).map(r => `<button class="btn sec rr" data-r="${r}" style="margin-bottom:8px">เปลี่ยนเป็น${RL(r)}</button>`).join("")}<button class="btn sec" id="d" style="margin-bottom:8px">${u.status === "active" ? "ปิดบัญชี" : "เปิดบัญชี"}</button>`}
-  <button class="btn sec" id="p" style="margin-bottom:8px">ตั้งรหัสผ่านใหม่</button>${self ? "" : '<button class="btn" id="x" style="background:var(--bad);margin-bottom:8px">ลบผู้ใช้</button>'}
+  ${u.role === "admin" ? "" : `<button class="btn sec" id="dpt" style="margin-bottom:8px">ย้ายไปแผนก${DL(u.dept === "acc" ? "tech" : "acc")}</button>`}<button class="btn sec" id="p" style="margin-bottom:8px">ตั้งรหัสผ่านใหม่</button>${self ? "" : '<button class="btn" id="x" style="background:var(--bad);margin-bottom:8px">ลบผู้ใช้</button>'}
   <div class="err" id="se"></div><button class="btn sec" id="c">ปิด</button></div></div>`;
   $("#c").onclick = close;
   document.querySelectorAll(".rr").forEach(b => b.onclick = () => act(() => api("setUser", { target: u.user, role: b.dataset.r }), "เปลี่ยนสิทธิ์แล้ว"));
+  if ($("#dpt")) $("#dpt").onclick = () => act(() => api("setUser", { target: u.user, dept: u.dept === "acc" ? "tech" : "acc" }), "เปลี่ยนแผนกแล้ว");
   if ($("#d")) $("#d").onclick = () => act(() => api("setUser", { target: u.user, status: u.status === "active" ? "disabled" : "active" }), "บันทึกแล้ว");
   if ($("#x")) $("#x").onclick = () => { if (confirm("ลบ " + u.user + " ถาวร? (รูปและค่าที่เคยบันทึกยังอยู่)")) act(() => api("delUser", { target: u.user }), "ลบแล้ว"); };
   $("#p").onclick = () => { const pw = prompt("รหัสผ่านใหม่ของ " + u.user + " (อย่างน้อย 6 ตัว)"); if (pw) act(() => api("resetPw", { target: u.user, pass: pw }), "ตั้งรหัสผ่านใหม่แล้ว"); };

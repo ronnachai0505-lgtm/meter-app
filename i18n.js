@@ -147,6 +147,21 @@
   D.push(["AI สองตัวอ่านได้ไม่ตรงกัน (", "AI နှစ်ခု ဖတ်ရသည်မှာ မတူပါ (", "两个 AI 读数不一致（", "Two AI models disagree ("]);
   D.push([") ตรวจกับรูปก่อนยืนยัน", ") အတည်မပြုမီ ဓာတ်ပုံနှင့် စစ်ပါ", "）确认前请对照照片", ") check against the photo before confirming"]);
   D.push(
+    ["=ช่าง", "စက်ပြင်", "技工", "Technician"],
+    ["=บัญชี", "စာရင်းကိုင်", "财务", "Accounting"],
+    ["=แผนก", "ဌာန", "部门", "Department"],
+    ["แผนกบัญชี", "စာရင်းကိုင်ဌာန", "财务部", "Accounting"],
+    ["แผนกช่าง", "စက်ပြင်ဌာန", "技工部", "Technician dept."],
+    ["ย้ายไปแผนกบัญชี", "စာရင်းကိုင်ဌာနသို့ ပြောင်းမည်", "调到财务部", "Move to Accounting"],
+    ["ย้ายไปแผนกช่าง", "စက်ပြင်ဌာနသို့ ပြောင်းမည်", "调到技工部", "Move to Technicians"],
+    ["เปลี่ยนแผนกแล้ว", "ဌာန ပြောင်းပြီးပါပြီ", "部门已更改", "Department changed"],
+    ["ใบกำกับภาษีซื้อ", "ဝယ်ယူမှု အခွန်ပြေစာ", "进项税发票", "Purchase tax invoices"],
+    ["บัญชีแผนกบัญชีใช้เมนูมิเตอร์ไม่ได้", "စာရင်းကိုင်ဌာန အကောင့်သည် မီတာမီနူး မသုံးနိုင်ပါ", "财务部账号不能使用电表功能", "Accounting accounts cannot use meter menus"],
+    ["ส่งรูปใบกำกับภาษี","အခွန်ပြေစာပုံ ပို့ရန်","发送发票照片","Send invoice photos"],
+    ["สรุปภาษีซื้อ","ဝယ်ယူခွန် အနှစ်ချုပ်","进项税汇总","Input tax summary"],
+    ["เดือนที่รายงาน","အစီရင်ခံသည့်လ","报告月份","Report month"],
+    ["เมนูนี้เฉพาะแผนกบัญชี","ဤမီနူးသည် စာရင်းကိုင်ဌာနအတွက်သာ","此功能仅限财务部","Accounting only"],
+    ["ส่งออก Excel","Excel ထုတ်ရန်","导出 Excel","Export Excel"],
     ["ส่งคำขอเปลี่ยนชื่อ", "အမည်ပြောင်းရန် တောင်းဆိုမည်", "提交改名申请", "Request name change"],
     ["คำขอเปลี่ยนชื่อ", "အမည်ပြောင်းရန် တောင်းဆိုချက်", "改名申请", "Name change requests"],
     ["บันทึกชื่อ", "အမည် သိမ်းမည်", "保存名称", "Save name"],
@@ -196,7 +211,7 @@
   obs = new MutationObserver(ms => run(() => ms.forEach(m => {
     if (m.type === "childList") m.addedNodes.forEach(walk); else if (m.type === "characterData") doText(m.target); else doAttrs(m.target);
   })));
-  function applyAll() { document.documentElement.lang = lang; run(() => walk(document.body)); document.title = lang === "th" ? "แอปจดมิเตอร์" : tr("แอปจดมิเตอร์"); }
+  function applyAll() { document.documentElement.lang = lang; run(() => walk(document.body)); document.title = "ChaCha APP"; }
   const _c = window.confirm.bind(window), _p = window.prompt.bind(window), _a = window.alert.bind(window);
   window.confirm = s => _c(tr(s)); window.prompt = (s, d) => _p(tr(s), d); window.alert = s => _a(tr(s));
   window.I18N = {

@@ -1,6 +1,6 @@
 {
-  "name": "แอปจดมิเตอร์",
-  "short_name": "จดมิเตอร์",
+  "name": "ChaCha APP",
+  "short_name": "ChaCha APP",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

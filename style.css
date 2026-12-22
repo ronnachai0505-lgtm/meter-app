@@ -270,3 +270,6 @@ img.th.ld{background:linear-gradient(100deg,var(--surface2) 30%,color-mix(in srg
 @keyframes shim{to{background-position:-200% 0}}
 
 #bg{position:fixed;left:0;right:0;bottom:0;height:clamp(190px,28vh,250px);z-index:0;pointer-events:none;overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 93%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 93%,transparent 100%)}#bg:empty{display:none}@media (min-width:600px){#bg{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 93%,transparent 100%),linear-gradient(to right,transparent 0,#000 18%,#000 82%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 93%,transparent 100%),linear-gradient(to right,transparent 0,#000 18%,#000 82%,transparent 100%);mask-composite:intersect}#bg .art{margin:0 auto}}
+
+.login h1.appname{display:flex;flex-direction:column;align-items:flex-end}.by{font:italic 500 .72rem/1.2 Inter,system-ui,sans-serif;letter-spacing:.08em;color:var(--mute);opacity:.85}.login h1.appname .by{margin-top:2px;margin-right:2px}.brand .bn{display:flex;flex-direction:column;line-height:1.1}.brand .bn .by{font-size:.62rem;font-weight:500;align-self:flex-end}
+#txbody .drow{justify-content:space-between}
