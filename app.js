@@ -157,7 +157,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && me
 /* ทะเบียนเมนูของทุกแผนก: เพิ่มแผนกหรือเมนูใหม่ที่นี่ที่เดียว ปุ่ม "ส่งรูป/สรุป" ด้านล่างจะมีให้เลือกเอง
    send/sum = ชื่อหน้า · show = ใครเห็น */
 const MENUS = [
-  { cls: "tech", dept: "แผนกช่าง · มิเตอร์", send: "send", sendName: "ส่งรูปมิเตอร์", sum: "sum", sumName: "สรุปเลขมิเตอร์", show: () => !isAcc() },
+  { cls: "tech", dept: "แผนกช่าง · มิเตอร์", send: "send", sendName: "ตรวจมิเตอร์", sum: "sum", sumName: "สรุปเลขมิเตอร์", show: () => !isAcc() },
   { cls: "buy", dept: "แผนกบัญชี · ภาษีซื้อ", send: "tx", sendName: "ตรวจเอกสารภาษีซื้อ", sum: "txsum", sumName: "สรุปภาษีซื้อ", show: () => hasTx() || isAcc() },
   { cls: "sale", dept: "แผนกบัญชี · ภาษีขาย", send: "sx", sendName: "ตรวจเอกสารภาษีขาย", sum: "sxsum", sumName: "สรุปภาษีขาย", show: () => hasTx() || isAcc() }
 ];
@@ -196,7 +196,7 @@ const taxCard = () => menuGroup("acc", "แผนกบัญชี",
   subGroup("buy", "ภาษีซื้อ", goCard("tx", "camera", "ตรวจเอกสารภาษีซื้อ", "ถ่าย/เลือกรูป แล้วตรวจและบันทึก") + goCard("txsum", "sheet", "สรุปภาษีซื้อ", "สรุปรายเดือนและส่งออก Excel"))
   + subGroup("sale", "ภาษีขาย", goCard("sx", "camera", "ตรวจเอกสารภาษีขาย", "PDF ชุดส่งออก แล้วตรวจและบันทึก") + goCard("sxsum", "sheet", "สรุปภาษีขาย", "สรุปรายเดือนและส่งออก Excel")));
 /* การ์ดบอกว่าตอนนี้อยู่หน้าไหนของแผนกใด */
-const WHERE = { home: ["menu", "home", "เมนูหลัก", "เลือกงานที่ต้องการ"], send: ["tech", "camera", "แผนกช่าง · มิเตอร์", "ส่งรูปมิเตอร์"], sum: ["tech", "sheet", "แผนกช่าง · มิเตอร์", "สรุปเลขมิเตอร์"],
+const WHERE = { home: ["menu", "home", "เมนูหลัก", "เลือกงานที่ต้องการ"], send: ["tech", "camera", "แผนกช่าง · มิเตอร์", "ตรวจมิเตอร์"], sum: ["tech", "sheet", "แผนกช่าง · มิเตอร์", "สรุปเลขมิเตอร์"],
   tx: ["buy", "camera", "แผนกบัญชี · ภาษีซื้อ", "ตรวจเอกสารภาษีซื้อ"], txsum: ["buy", "sheet", "แผนกบัญชี · ภาษีซื้อ", "สรุปภาษีซื้อ"], sx: ["sale", "camera", "แผนกบัญชี · ภาษีขาย", "ตรวจเอกสารภาษีขาย"],
   sxsum: ["sale", "sheet", "แผนกบัญชี · ภาษีขาย", "สรุปภาษีขาย"], adm: ["adm", "users", "ผู้ดูแลระบบ", "จัดการผู้ใช้"] };
 const whereCard = () => { const [cls, icon, dept, page] = WHERE[tab] || WHERE.home; return `<div class="where g-${cls}" role="status">${ic(icon)}<div><small>${dept}</small><b>${page}</b></div></div>`; };
@@ -206,7 +206,7 @@ function homeView() {
   if (isAcc()) { $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แผนกบัญชี</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip">วันที่ ${dmy(today())}</span></div></div></div>${taxCard()}`; wireGo(); return; }
   const w = items.filter(i => i.status === "waiting" || i.status === "reading").length, ck = items.filter(i => i.status === "done").length, ot = items.filter(i => i.status === "done" && i.user !== me.user).length;
   $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow" translate="no">ChaCha APP</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${ot ? `<span class="chip">ของคนอื่น ${ot}</span>` : ""}${me.pend ? `<span class="chip">รออนุมัติ ${me.pend}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
-  ${menuGroup("tech", "แผนกช่าง · มิเตอร์", goCard("send", "camera", "ส่งรูปมิเตอร์", "ถ่าย/เลือกรูป ตัวอ่านกรอกเลขให้ แล้วตรวจและบันทึกลงชีท") + goCard("sum", "sheet", "สรุปเลขมิเตอร์", "ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom"))}
+  ${menuGroup("tech", "แผนกช่าง · มิเตอร์", goCard("send", "camera", "ตรวจมิเตอร์", "ถ่าย/เลือกรูป ตัวอ่านกรอกเลขให้ แล้วตรวจและบันทึกลงชีท") + goCard("sum", "sheet", "สรุปเลขมิเตอร์", "ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom"))}
   ${hasTx() ? taxCard() : ""}
   ${me.role === "admin" ? menuGroup("adm", "ผู้ดูแลระบบ", goCard("adm", "users", `จัดการผู้ใช้${me.pend ? ` <span class="pbadge">${me.pend}</span>` : ""}`, me.pend ? `มี ${me.pend} รายการรออนุมัติ` : "อนุมัติรหัสพนักงานที่สมัครใหม่")) : ""}`;
   wireGo();
