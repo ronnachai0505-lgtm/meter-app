@@ -287,3 +287,4 @@ img.th.ld{background:linear-gradient(100deg,var(--surface2) 30%,color-mix(in srg
 .txc .txsumrow .txtot{height:28px}
 @media(max-width:899px){.txc .txpv:has(>button){display:none}}
 .txc .txhd{display:flex;align-items:center;gap:8px;min-width:0}
+.logo,.brand .logo{background:#fff;border:1px solid var(--hair)}.logo img{width:78%;height:78%;object-fit:contain;display:block}

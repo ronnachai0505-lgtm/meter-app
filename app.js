@@ -75,7 +75,7 @@ function setBg(on) {
 }
 function loginView(mode) {
   setBg(true);
-  $("#app").innerHTML = `<div class="login"><div class="lt">${langBtn()}${themeBtn()}</div><div class="logo">${ic("gauge")}</div>
+  $("#app").innerHTML = `<div class="login"><div class="lt">${langBtn()}${themeBtn()}</div><div class="logo"><img src="logo-app.png" alt="ChaCha"></div>
   <h1 class="appname" translate="no"><span>ChaCha <b>APP</b></span><small class="by">by Ronnachai</small></h1><svg class="wave" viewBox="0 0 150 12"><path d="M2 6 Q 14 -2 26 6 T 50 6 T 74 6 T 98 6 T 122 6 T 148 6"/></svg>
   <div class="sub">${mode === "in" ? "เข้าสู่ระบบ" : "สมัครใช้งาน"}</div>
   <form class="lcard" action="#" autocomplete="on" novalidate>
@@ -153,7 +153,7 @@ function render() {
   if (tab === "adm" && me.role !== "admin") tab = "home";
   const acc = isAcc(), isTx = tab === "tx" || tab === "txsum"; if (acc ? tab !== "home" && !isTx : isTx && !hasTx()) tab = "home";
   const tb = [["home", "home", "เมนู"]].concat(acc ? [["tx", "camera", "ส่งรูป"], ["txsum", "sheet", "สรุป"]] : [["send", "camera", "ส่งรูป"], ["sum", "sheet", "สรุป"]], me.role === "admin" ? [["adm", "users", "ผู้ใช้"]] : []);
-  $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo">${ic(acc ? "sheet" : "gauge")}</span><span class="bn" translate="no">ChaCha APP<small class="by">by Ronnachai</small></span></div><div class="rt2"><button class="iconbtn" id="acct" aria-label="บัญชีของฉัน"><span class="av">${esc((me.name || me.user || "?").charAt(0).toUpperCase())}</span><span class="an">${esc(me.name)}</span>${ic("cd", "s")}</button></div></div>
+  $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo"><img src="logo-app.png" alt=""></span><span class="bn" translate="no">ChaCha APP<small class="by">by Ronnachai</small></span></div><div class="rt2"><button class="iconbtn" id="acct" aria-label="บัญชีของฉัน"><span class="av">${esc((me.name || me.user || "?").charAt(0).toUpperCase())}</span><span class="an">${esc(me.name)}</span>${ic("cd", "s")}</button></div></div>
   <div class="view" id="body"></div><div id="barbox"></div>
   <nav class="tabs">${tb.map(([k, i, l]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${ic(i)}${l}${k === "send" && pendN() ? `<i class="bdg">${pendN()}</i>` : ""}</button>`).join("")}</nav>`;
   wireTheme();
