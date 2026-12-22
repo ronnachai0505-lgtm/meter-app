@@ -295,3 +295,20 @@ img.th.ld{background:linear-gradient(100deg,var(--surface2) 30%,color-mix(in srg
 .mgroup .card{border-left:5px solid var(--g);margin:8px 0}.mgroup .card .qi{color:var(--g)}
 .where{display:flex;align-items:center;gap:12px;max-width:620px;margin:10px auto 0;padding:10px 16px;border-radius:16px;background:var(--surface);box-shadow:var(--sh);border-left:6px solid var(--g);color:var(--g)}
 .where div{display:flex;flex-direction:column;line-height:1.25}.where small{font-size:.78rem;color:var(--mute)}.where b{font-size:1.02rem;color:var(--ink)}
+
+/* ภาษีขาย: รายการแบบกระชับ */
+.view:has(.sxc){max-width:1100px}
+.sxc>.btn{margin-bottom:4px}
+.sxbar{position:sticky;top:62px;z-index:5;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--surface);border-radius:14px;box-shadow:var(--sh);padding:8px 14px;margin:8px 0}
+.sxbar label{display:flex;gap:8px;align-items:center;font-weight:700}.sxbar span{flex:1;font-size:.82rem;color:var(--mute)}.sxbar .btn{width:auto;margin:0}
+.sxbar input,.sxh input[data-sel]{width:20px;height:20px;flex:none}
+.sxr{margin:8px 0;padding:10px 14px}.sxr.done{opacity:.85;border-left:4px solid var(--ok)}
+.sxh{display:flex;gap:12px;align-items:center}.sxh b{display:block}.sxh small{display:block;font-size:.78rem;color:var(--mute)}
+.sxm{flex:1;min-width:0;cursor:pointer}.sxm small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sxv{text-align:right}.sxh .btn{width:auto;margin:0;flex:none}
+.sxr .msg{margin:8px 0 0;padding:6px 10px;font-size:.82rem}.sxack{display:flex;gap:8px;margin:6px 0 0;font-size:.85rem}
+.sxd{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.sxg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.sxf small{display:block;font-size:.75rem;color:var(--mute);margin-bottom:2px}.sxf .in{width:100%;height:38px;padding:0 10px;font-size:.92rem}
+.sxrd{display:block;font-size:.75rem;color:var(--mute);margin-top:4px}.sxbtn{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.sxbtn .btn{width:auto;margin:0}
+@media(max-width:560px){.sxh{flex-wrap:wrap}.sxv{order:3;width:100%;text-align:left;padding-left:32px}}
+.g-acc{--g:#0F6E78}
+.msub{margin:6px 0 4px 6px;padding-left:12px;border-left:2px solid var(--line)}.msub-t{margin:10px 2px 2px;font-size:.85rem;font-weight:700;color:var(--g)}

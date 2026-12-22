@@ -166,8 +166,10 @@ function render() {
 let homeCnt = { t: 0, d: "", txt: "" };
 const goCard = (k, icon, title, sub) => `<button class="card modcard" data-go="${k}"><span class="qi">${ic(icon)}</span><div><b>${title}</b><small>${sub}</small></div>${ic("cr")}</button>`;
 const menuGroup = (cls, title, cards) => `<section class="mgroup g-${cls}"><div class="sec-t">${title}</div>${cards}</section>`;
-const taxCard = () => menuGroup("buy", "แผนกบัญชี · ภาษีซื้อ", goCard("tx", "camera", "ส่งรูปใบกำกับภาษีซื้อ", "ถ่าย/เลือกรูป แล้วตรวจและบันทึก") + goCard("txsum", "sheet", "สรุปภาษีซื้อ", "สรุปรายเดือนและส่งออก Excel"))
-  + menuGroup("sale", "แผนกบัญชี · ภาษีขาย", goCard("sx", "camera", "ส่งเอกสารขายส่งออก", "PDF ชุดส่งออก แล้วตรวจและบันทึก") + goCard("sxsum", "sheet", "สรุปภาษีขาย", "สรุปรายเดือนและส่งออก Excel"));
+const subGroup = (cls, title, cards) => `<div class="msub g-${cls}"><div class="msub-t">${title}</div>${cards}</div>`;
+const taxCard = () => menuGroup("acc", "แผนกบัญชี",
+  subGroup("buy", "ภาษีซื้อ", goCard("tx", "camera", "ส่งรูปใบกำกับภาษีซื้อ", "ถ่าย/เลือกรูป แล้วตรวจและบันทึก") + goCard("txsum", "sheet", "สรุปภาษีซื้อ", "สรุปรายเดือนและส่งออก Excel"))
+  + subGroup("sale", "ภาษีขาย", goCard("sx", "camera", "ส่งเอกสารขายส่งออก", "PDF ชุดส่งออก แล้วตรวจและบันทึก") + goCard("sxsum", "sheet", "สรุปภาษีขาย", "สรุปรายเดือนและส่งออก Excel")));
 /* การ์ดบอกว่าตอนนี้อยู่หน้าไหนของแผนกใด */
 const WHERE = { home: ["menu", "home", "เมนูหลัก", "เลือกงานที่ต้องการ"], send: ["tech", "camera", "แผนกช่าง · มิเตอร์", "ส่งรูปมิเตอร์"], sum: ["tech", "sheet", "แผนกช่าง · มิเตอร์", "สรุปเลขมิเตอร์"],
   tx: ["buy", "camera", "แผนกบัญชี · ภาษีซื้อ", "ส่งรูปและตรวจใบกำกับ"], txsum: ["buy", "sheet", "แผนกบัญชี · ภาษีซื้อ", "สรุปภาษีซื้อ"], sx: ["sale", "camera", "แผนกบัญชี · ภาษีขาย", "ส่งเอกสารส่งออกและตรวจ"],
@@ -1237,12 +1239,12 @@ async function sxLoad() {
     const j = await api("tx_s_list", { month: m });
     const old = {}; if (sxData && sxData.month === m) sxData.items.forEach(i => old[i.id] = i);
     const same = sxData && sxData.month === m && sxData.items.length === j.items.length && j.items.every(i => old[i.id] && old[i.id].status === i.status);
-    sxData = { month: m, ai: j.ai, tpl: j.tpl, items: j.items.map(i => Object.assign(i, old[i.id] ? { _f: old[i.id]._f, _edit: old[i.id]._edit, _ack: old[i.id]._ack, _url: old[i.id]._url } : {})) };
+    sxData = { month: m, ai: j.ai, tpl: j.tpl, items: j.items.map(i => Object.assign(i, old[i.id] ? { _f: old[i.id]._f, _edit: old[i.id]._edit, _ack: old[i.id]._ack, _url: old[i.id]._url, _sel: old[i.id]._sel, _open: old[i.id]._open } : {})) };
     if (m === sxMonth && !same) sxPaint();
   } catch (e) { if (m === sxMonth && $("#sxbody") && !(sxData && sxData.month === m)) $("#sxbody").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; }
 }
 function sxPaint() { if ((tab !== "sx" && tab !== "sxsum") || !$("#sxbody")) return; if (sxSeg === "sum") sxPaintSum(); else sxPaintDocs(); }
-const sxFields = it => it._f || (it._f = { month: it.month, blDate: it.blDate, cDate: it.cDate, declNo: it.declNo, invDate: it.invDate, invNo: it.invNo, buyer: it.buyer, currency: it.currency, amount: it.amount == null ? "" : String(it.amount), rate: it.rate == null ? "" : String(it.rate), ref: it.ref });
+const sxFields = it => it._f || (it._f = { month: it.month, blDate: it.blDate, cDate: it.cDate, declNo: it.declNo, invDate: it.invDate, invNo: it.invNo, buyer: it.buyer, currency: it.currency, amount: it.amount == null ? "" : String(it.amount), rate: it.rate == null ? "" : String(it.rate), rateDate: it.rateDate || "", ref: it.ref });
 function sxWarn(it) {
   const f = sxFields(it), w = [], a = Number(String(f.amount).replace(/,/g, "")), m = /^A(\d{3})\d(\d\d)(\d\d)\d+$/.exec(f.declNo || "");
   const cur = String(f.currency || "").toUpperCase(), gap = f.blDate && f.cDate ? (Date.parse(f.blDate) - Date.parse(f.cDate)) / 864e5 : 0;
@@ -1254,7 +1256,6 @@ function sxWarn(it) {
   if (it.declCurrency && cur && it.declCurrency !== cur) w.push("สกุลเงินบนใบขน " + it.declCurrency + " ไม่ตรงกับใบกำกับ " + cur);
   const ref = it.fob || a;
   if (it.declAmount && ref && Math.abs(it.declAmount - ref) > 0.05) w.push("ยอดบนใบขน " + txFmt(it.declAmount) + " ไม่ตรงกับใบกำกับ " + txFmt(ref));
-  if (it.cif && it.fob && Math.abs(it.cif - it.fob) > 0.05) w.push("มีทั้ง CIF " + txFmt(it.cif) + " และ FOB " + txFmt(it.fob) + " ตรวจว่าใช้ยอดไหน");
   return w;
 }
 function sxReady(it) {
@@ -1263,48 +1264,107 @@ function sxReady(it) {
 }
 function sxPaintDocs() {
   const list = sxData.items.slice().sort((a, b) => Number(!sxOpen(a)) - Number(!sxOpen(b)) || (a.cDate || "9999").localeCompare(b.cDate || "9999"));
-  $("#sxbody").innerHTML = `<div class="card">${sxData.ai ? "" : '<div class="msg warn"><span>ยังไม่ได้เปิดการอ่านด้วย AI (ให้ผู้ดูแลเปิด)</span></div>'}
-  <button class="btn" id="sxpick" ${sxData.ai && !sxBusy ? "" : "disabled"}>${ic("camera", "s")}เลือก PDF ชุดเอกสารส่งออก</button><input type="file" id="sxf" accept="application/pdf" multiple hidden><div class="hint" id="sxprog" aria-live="polite"></div><div class="err" id="sxe" aria-live="polite"></div></div>
-  <div id="sxlist">${list.length ? "" : '<div class="empty">ยังไม่มีรายการขายในเดือนนี้</div>'}</div>`;
+  const wait = list.filter(sxOpen).length;
+  $("#sxbody").innerHTML = `<div class="sxc">${sxData.ai ? "" : '<div class="msg warn"><span>ยังไม่ได้เปิดการอ่านด้วย AI (ให้ผู้ดูแลเปิด)</span></div>'}
+  <button class="btn" id="sxpick" ${sxData.ai && !sxBusy ? "" : "disabled"}>${ic("camera", "s")}เลือก PDF ชุดเอกสารส่งออก</button><input type="file" id="sxf" accept="application/pdf" multiple hidden><div class="hint" id="sxprog" aria-live="polite"></div><div class="err" id="sxe" aria-live="polite"></div>
+  ${list.length ? `<div class="sxbar"><label><input type="checkbox" id="sxall"> เลือกทั้งหมด</label><span id="sxcnt">รอตรวจ ${wait} · บันทึกแล้ว ${list.length - wait}</span><button class="btn sm" id="sxsave" disabled>บันทึกที่เลือก</button><button class="btn sm sec" id="sxdel" disabled>ลบที่เลือก</button></div>` : ""}
+  <div id="sxlist">${list.length ? "" : '<div class="empty">ยังไม่มีรายการขายในเดือนนี้</div>'}</div></div>`;
   $("#sxpick").onclick = () => $("#sxf").click(); $("#sxf").onchange = e => sxUpload([...e.target.files]);
   list.forEach(sxCard);
+  if (!list.length) return;
+  $("#sxall").onchange = e => { list.forEach(i => i._sel = e.target.checked); document.querySelectorAll("#sxlist [data-sel]").forEach(c => c.checked = e.target.checked); sxBar(); };
+  $("#sxsave").onclick = () => sxBulk("save"); $("#sxdel").onclick = () => sxBulk("del");
+  sxBar();
+}
+function sxBar() {
+  const all = sxData.items, sel = all.filter(i => i._sel), c = $("#sxall"); if (!c) return;
+  c.checked = sel.length > 0 && sel.length === all.length; c.indeterminate = sel.length > 0 && sel.length < all.length;
+  const n = sel.filter(i => sxOpen(i) && sxReady(i)).length;
+  $("#sxsave").textContent = "บันทึกที่เลือก" + (n ? ` (${n})` : ""); $("#sxsave").disabled = !n || sxBusy;
+  $("#sxdel").textContent = "ลบที่เลือก" + (sel.length ? ` (${sel.length})` : ""); $("#sxdel").disabled = !sel.length || sxBusy;
+}
+/* บันทึก/ลบหลายรายการ ทีละรายการ · รายการที่ข้อมูลไม่ครบหรือยังไม่ยืนยันคำเตือนจะไม่ถูกบันทึก */
+async function sxBulk(kind) {
+  if (sxBusy) return;
+  const sel = sxData.items.filter(i => i._sel), list = kind === "del" ? sel : sel.filter(i => sxOpen(i) && sxReady(i));
+  if (!list.length || (kind === "del" && !confirm(`ลบ ${list.length} รายการที่เลือก ? ลบแล้วเรียกคืนในแอปไม่ได้`))) return;
+  const skip = kind === "save" ? sel.filter(sxOpen).length - list.length : 0, data = sxData, fails = [];
+  sxBusy = true; sxBar(); let done = 0;
+  for (const it of list) {
+    const e = $("#sxprog"); if (e) e.textContent = `กำลัง${kind === "del" ? "ลบ" : "บันทึก"} ${done + fails.length + 1}/${list.length}…`;
+    try {
+      if (kind === "del") { await api("tx_s_remove", { id: it.id }); data.items = data.items.filter(x => x !== it); }
+      else { const j = await api("tx_s_save", { id: it.id, f: sxFields(it) }); Object.assign(it, j.item, { _edit: false, _f: null, _ack: false, _sel: false, _open: false }); if (it.month !== data.month) data.items = data.items.filter(x => x !== it); }
+      done++;
+    } catch (x) { fails.push((it.invNo || "?") + ": " + x.message); }
+  }
+  sxBusy = false; sxPaint();
+  toast(`${kind === "del" ? "ลบ" : "บันทึก"}แล้ว ${done} รายการ${skip ? ` · ข้าม ${skip} ที่ยังไม่ครบ/ไม่ยืนยัน` : ""}`);
+  if (fails.length) setTimeout(() => toast(fails.join(" · "), 1), 2500);
 }
 function sxCard(it) {
-  const el = document.createElement("div"); el.className = "card"; el.setAttribute("translate", "no");
-  if (!sxOpen(it)) {
-    el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(it.invNo)}</b><b>${txFmt(sxBaht(it))} บาท</b></div><small style="color:var(--mute)">${dmy(it.cDate)} · ${esc(it.buyer)} · ${esc(it.currency)} ${txFmt(it.amount)} × ${esc(it.rate)}</small><button class="btn sm sec" data-a="edit" style="margin-top:8px">แก้ไข</button>`;
-  } else {
-    const f = sxFields(it);
-    const inp = (k, l, type = "text", extra = "") => `<label style="display:block;margin-bottom:8px"><small>${l}</small><input class="in" data-k="${k}" type="${type}" value="${esc(f[k] || "")}" ${extra} style="width:100%;height:44px"></label>`;
-    el.innerHTML = `${inp("invNo", "เลขที่ใบกำกับ")}${inp("invDate", "วันที่ใบกำกับ", "date")}${inp("declNo", "เลขใบขน")}${inp("cDate", "วันที่ใบขน (ยื่น)", "date")}${inp("blDate", "วันที่ B/L (รถไฟใช้วันสถานะ 0409)", "date")}${inp("buyer", "ผู้ซื้อ")}${inp("currency", "สกุลเงิน")}${inp("amount", "ยอดตามใบกำกับ", "text", 'inputmode="decimal"')}${inp("rate", "อัตราแลกเปลี่ยน (กรอกเอง)", "text", 'inputmode="decimal"')}${inp("ref", "Reference (S/C NO)")}${inp("month", "เข้ารายงานเดือน", "month")}
-    <div class="drow"><span>ยอดบาท (Sales 0%)</span><b data-tot></b></div><div data-w></div><div class="err" data-err aria-live="polite"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="save" style="flex:1">บันทึก</button><button class="btn sec" data-a="pdf">เปิด PDF</button><button class="btn sec" data-a="del">ลบ</button></div>`;
-  }
+  const el = document.createElement("div"); el.className = "card sxr" + (sxOpen(it) ? "" : " done"); el.setAttribute("translate", "no");
+  const open = sxOpen(it), f = open ? sxFields(it) : null;
+  const inp = (k, l, type = "text", extra = "") => `<label class="sxf"><small>${l}</small><input class="in" data-k="${k}" type="${type}" value="${esc(f[k] || "")}" ${extra}></label>`;
+  el.innerHTML = `<div class="sxh"><input type="checkbox" data-sel aria-label="เลือกรายการ" ${it._sel ? "checked" : ""}><div class="sxm" data-a="${open ? "toggle" : "edit"}"><b data-h1></b><small data-h2></small></div><div class="sxv"><b data-h3></b><small data-h4></small></div><button class="btn sm sec" data-a="${open ? "toggle" : "edit"}">${open ? (it._open ? "ปิด" : "ตรวจ/แก้") : "แก้ไข"}</button></div>
+  ${open ? `<div data-w></div><div class="err" data-err aria-live="polite"></div>
+  <div class="sxd" ${it._open ? "" : "hidden"}><div class="sxg">${inp("invNo", "เลขที่ใบกำกับ")}${inp("invDate", "วันที่ใบกำกับ", "date")}${inp("declNo", "เลขใบขน")}${inp("cDate", "วันที่ใบขน (ยื่น)", "date")}${inp("blDate", "วันที่ B/L (รถไฟ: สถานะ 0409)", "date")}${inp("buyer", "ผู้ซื้อ")}${inp("currency", "สกุลเงิน")}${inp("amount", "ยอดตามใบกำกับ", "text", 'inputmode="decimal"')}${inp("rate", "อัตรา ธปท. ซื้อเงินโอน", "text", 'inputmode="decimal"')}${inp("ref", "Reference (S/C NO)")}${inp("month", "เข้ารายงานเดือน", "month")}</div>
+  <small data-rd class="sxrd"></small><div class="sxbtn"><button class="btn sm" data-a="save">บันทึก</button><button class="btn sm sec" data-a="pdf">เปิด PDF</button><button class="btn sm sec" data-a="del">ลบ</button></div></div>` : ""}`;
   const q = s => el.querySelector(s);
-  const refresh = () => {
-    if (!sxOpen(it)) return;
-    const f = sxFields(it), w = sxWarn(it), a = Number(String(f.amount).replace(/,/g, "")), r = Number(f.rate);
-    q("[data-tot]").textContent = a > 0 && r > 0 ? txFmt(a * r) : "–";
-    q("[data-w]").innerHTML = w.length ? `<div class="msg warn">${ic("warn", "s")}<span>${w.map(esc).join("<br>")}</span></div><label style="display:flex;gap:8px;margin:8px 0"><input type="checkbox" data-ack ${it._ack ? "checked" : ""}> ตรวจกับเอกสารแล้ว ยืนยันค่าตามนี้</label>` : "";
-    q('[data-a="save"]').disabled = !sxReady(it);
+  const head = () => {
+    const v = open ? sxFields(it) : it, a = Number(String(v.amount == null ? "" : v.amount).replace(/,/g, "")), r = Number(v.rate);
+    q("[data-h1]").textContent = (v.invNo || "ไม่มีเลขใบกำกับ") + (open ? "" : " ✓");
+    q("[data-h2]").textContent = `${v.invDate ? dmy(v.invDate) : "–"} · ${v.buyer || "–"}`;
+    q("[data-h3]").textContent = a > 0 && r > 0 ? txFmt(a * r) + " บาท" : "ยังไม่มีอัตรา";
+    q("[data-h4]").textContent = `${v.currency || ""} ${a > 0 ? txFmt(a) : "–"} × ${r > 0 ? r : "–"}`;
   };
-  el.oninput = e => { const k = e.target.dataset.k; if (k) { sxFields(it)[k] = e.target.value.trim(); it._ack = false; refresh(); } };
-  el.onchange = e => { if (e.target.matches("[data-ack]")) { it._ack = e.target.checked; q('[data-a="save"]').disabled = !sxReady(it); } };
+  const refresh = () => {
+    head(); if (!open) return;
+    const v = sxFields(it), w = sxWarn(it);
+    q("[data-rd]").textContent = v.rateDate && Number(v.rate) > 0 ? "อัตราประกาศวันที่ " + dmy(v.rateDate) : "";
+    q("[data-w]").innerHTML = w.length ? `<div class="msg warn">${ic("warn", "s")}<span>${w.map(esc).join("<br>")}</span></div><label class="sxack"><input type="checkbox" data-ack ${it._ack ? "checked" : ""}> ตรวจกับเอกสารแล้ว ยืนยันค่าตามนี้</label>` : "";
+    q('[data-a="save"]').disabled = !sxReady(it);
+    sxBar();
+  };
+  const getRate = async () => {
+    const v = sxFields(it), cur = String(v.currency).toUpperCase(), date = v.invDate;
+    if (!/^[A-Z]{3}$/.test(cur) || !date) return;
+    q("[data-rd]").textContent = "กำลังดึงอัตรา ธปท.…";
+    try {
+      const j = await api("tx_s_rate", { currency: cur, date });
+      if (it._f !== v || String(v.currency).toUpperCase() !== cur || v.invDate !== date) return;
+      v.rate = String(j.rate); v.rateDate = j.date; it._ack = false; q('[data-k="rate"]').value = v.rate; refresh();
+    } catch (x) { q("[data-rd]").textContent = x.message; }
+  };
+  el.oninput = e => {
+    const k = e.target.dataset.k; if (!k) return; const v = sxFields(it);
+    v[k] = e.target.value.trim(); it._ack = false;
+    if (k === "rate") v.rateDate = "";
+    if (k === "currency" || k === "invDate") { v.rate = v.rateDate = ""; q('[data-k="rate"]').value = ""; }
+    refresh();
+  };
+  el.onchange = e => {
+    if (e.target.matches("[data-sel]")) { it._sel = e.target.checked; return sxBar(); }
+    if (["currency", "invDate"].includes(e.target.dataset.k)) getRate();
+    if (e.target.matches("[data-ack]")) { it._ack = e.target.checked; q('[data-a="save"]').disabled = !sxReady(it); sxBar(); }
+  };
   el.onclick = async e => {
     const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a;
-    if (a === "edit") { it._edit = true; it._f = null; it._ack = false; return sxPaint(); }
+    if (a === "toggle") { it._open = !it._open; q(".sxd").hidden = !it._open; q(".sxh button").textContent = it._open ? "ปิด" : "ตรวจ/แก้"; return; }
+    if (a === "edit") { it._edit = true; it._open = true; it._f = null; it._ack = false; return sxPaint(); }
     if (a === "pdf") return sxOpenPdf(it, b);
-    if (a === "del" && !confirm("ลบรายการ " + (it.invNo || "นี้") + " ?")) return;
+    if (sxBusy || (a === "del" && !confirm("ลบรายการ " + (it.invNo || "นี้") + " ?"))) return;
     b.disabled = true;
     try {
       if (a === "del") { await api("tx_s_remove", { id: it.id }); sxData.items = sxData.items.filter(x => x !== it); toast("ลบแล้ว"); sxPaint(); return; }
       const j = await api("tx_s_save", { id: it.id, f: sxFields(it) });
-      Object.assign(it, j.item, { _edit: false, _f: null, _ack: false });
+      Object.assign(it, j.item, { _edit: false, _f: null, _ack: false, _sel: false, _open: false });
       if (it.month !== sxData.month) sxData.items = sxData.items.filter(x => x !== it);
       toast("บันทึกแล้ว"); sxPaint();
-    } catch (x) { const er = q("[data-err]"); if (er) er.textContent = x.message; else toast(x.message, 1); b.disabled = false; }
+    } catch (x) { q("[data-err]") ? q("[data-err]").textContent = x.message : toast(x.message, 1); b.disabled = false; }
   };
   $("#sxlist").appendChild(el); refresh();
+  if (open && !sxFields(it).rate) getRate();
 }
 async function sxOpenPdf(it, btn) {
   if (!it._url) {
@@ -1345,8 +1405,18 @@ function sxPaintSum() {
   $("#sxx").onclick = e => sxExport(S, e.currentTarget);
   $("#sxtpl").onclick = () => $("#sxtplf").click(); $("#sxtplf").onchange = e => e.target.files[0] && sxSetTemplate(e.target.files[0]);
 }
-/* เติมไฟล์ต้นแบบรายงานภาษีขาย: เปลี่ยนเฉพาะแถวรายการ (ตั้งแต่แถว 9) แถวรวม และเดือนที่หัว
-   ข้อความเก่าที่ไม่ใช้แล้วถูกล้างออกจากไฟล์ด้วย (ต้นแบบมีเลขบัตรบุคคลของลูกค้าเดือนก่อน) */
+/* เติมไฟล์ต้นแบบรายงานภาษีขาย: เปลี่ยนเฉพาะค่าในช่อง A4 แถวรายการ (แถว 9 ถึงก่อนแถวรวม) และผลของแถวรวม
+   ตำแหน่งแถว รูปแบบ สูตรรวม พื้นที่พิมพ์ คงตามต้นแบบทุกอย่าง · ข้อความเก่าที่ไม่ใช้แล้วถูกล้างออกจากไฟล์ */
+const sxDmy = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "-";
+function sxNote(x, month) {
+  const to = x.buyerCc && x.destCc && x.buyerCc !== x.destCc ? x.buyerCc + "/" + x.destCc : x.destCc || x.buyerCc || "";
+  const inf = [x.mode === "rail" ? "By Train" : "", x.blNo ? "B/L: " + x.blNo : "", x.blDate ? "Status 04: " + sxDmy(x.blDate) : ""].filter(Boolean).join(", ");
+  const w = [("Export " + to).trim() + (inf ? " (" + inf + ")" : "")], ref = x.fob || x.amount;
+  if (x.declAmount && Math.abs(x.declAmount - ref) > 0.05) w.push(`***ตรวจสอบด่วน: ยอดใบขนฯ ${txFmt(x.declAmount)} ${x.declCurrency || x.currency} ไม่ตรงกับ Inv ${txFmt(ref)} ${x.currency}`);
+  if (x.declCurrency && x.declCurrency !== x.currency) w.push(`***ตรวจสอบสกุลเงิน: Inv ${x.currency} แต่ใบขนฯ ใช้ ${x.declCurrency}`);
+  if (x.blDate && x.blDate.slice(0, 7) !== month) w.push(`***งวดภาษี: B/L/Status 04 อยู่เดือน ${TXM_TH[+x.blDate.slice(5, 7) - 1]} ${x.blDate.slice(0, 4)} (${sxDmy(x.blDate)})`);
+  return w.join(" | ");
+}
 async function sxFill(buf, rows, month) {
   const files = txZipRead(buf), get = n => files.find(f => f.name === n);
   const X = s => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -1359,44 +1429,51 @@ async function sxFill(buf, rows, month) {
   const xml = await txText(get(path));
   const a = xml.indexOf("<sheetData>") + 11, b = xml.indexOf("</sheetData>");
   const R = (xml.slice(a, b).match(/<row [^>]*?\/>|<row [^>]*?>[\s\S]*?<\/row>/g) || []).map(x => ({ n: +attr(x.slice(0, x.indexOf(">") + 1), "r"), x }));
-  // แถวรวม = แถวแรกหลังแถว 9 ที่มีตัวเลขในคอลัมน์ Q แต่ไม่มีลำดับในคอลัมน์ A
-  const hasV = (x, col) => new RegExp(`<c r="${col}\\d+"[^>]*[^/]>\\s*(<f>[^<]*</f>)?<v>`).test(x);
-  const total = R.find(r => r.n > 9 && hasV(r.x, "Q") && !hasV(r.x, "A")), proto = R.find(r => r.n === 9);
+  const total = R.find(r => r.n > 9 && /<c r="Q\d+"[^>]*>\s*<f>SUM/i.test(r.x)), proto = R.find(r => r.n === 9);
   if (!total || !proto) throw new Error("ไฟล์ต้นแบบไม่มีแถวยอดรวม");
-  const style = {}; (proto.x.match(/<c r="[A-Z]+9"(?: s="\d+")?/g) || []).forEach(c => { const m = c.match(/r="([A-Z]+)9"(?: s="(\d+)")?/); style[m[1]] = m[2] ? ` s="${m[2]}"` : ""; });
-  const rowAttr = proto.x.slice(0, proto.x.indexOf(">")).replace(/^<row r="\d+"/, "");
-  const cell = (c, r, v) => { const s = style[c] || ""; return v === "" || v == null ? `<c r="${c}${r}"${s}/>` : typeof v === "number" ? `<c r="${c}${r}"${s}><v>${v}</v></c>` : `<c r="${c}${r}"${s} t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`; };
-  const COLS = "ABCDEFGHIJKLMNOPQRS".split("");
-  const serial = d => d ? Math.round((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 864e5) : "";
-  const n = Math.max(rows.length, 1), first = 9, last = first + n - 1, tr = last + 3, old = total.n, shift = tr - old;
-  const data = []; let sumAmount = 0, sumBaht = 0;
-  for (let k = 0; k < n + 2; k++) {
-    const x = rows[k], r = first + k;
-    let v = {};
-    if (x) {
-      const baht = sxRound(x.amount * x.rate); sumAmount += x.amount; sumBaht += baht;
-      v = { A: k + 1, B: serial(x.blDate), C: serial(x.cDate), D: x.declNo, E: serial(x.invDate), F: x.invNo, G: x.buyer, H: 0, I: "x", K: x.currency, L: x.amount, M: x.rate, N: baht, O: 0, P: 0, Q: baht, R: x.ref };
-    }
-    data.push(`<row r="${r}"${rowAttr}>${COLS.map(c => cell(c, r, v[c])).join("")}</row>`);
-  }
-  sumAmount = sxRound(sumAmount); sumBaht = sxRound(sumBaht);
-  const move = (row, to) => row.replace(/(<row\b[^>]*?\br=")\d+"/, `$1${to}"`).replace(/(<c r="[A-Z]+)\d+"/g, `$1${to}"`);
-  const setCell = (row, ref, body, type) => row.replace(new RegExp(`<c r="${ref}"([^>]*?)(?:/>|>[\\s\\S]*?</c>)`), (m, at) => `<c r="${ref}"${at.replace(/\st="[^"]*"/, "")}${type ? ` t="${type}"` : ""}>${body}</c>`);
-  let totalRow = move(total.x, tr);
-  for (const [c, v] of [["L", sumAmount], ["N", sumBaht], ["O", 0], ["P", 0], ["Q", sumBaht]]) totalRow = setCell(totalRow, c + tr, `<v>${v}</v>`);
+  if (rows.length > total.n - 9) throw new Error(`รายการเกินช่องในต้นแบบ (${total.n - 9} แถว)`);
+  const cellsOf = row => { const m = new Map(); (row.match(/<c [^>]*?\/>|<c [^>]*?>[\s\S]*?<\/c>/g) || []).forEach(c => m.set(attr(c.slice(0, c.indexOf(">") + 1), "r").replace(/\d+/, ""), c)); return m; };
+  const sOf = c => (c && c.slice(0, c.indexOf(">") + 1).match(/\ss="\d+"/) || [""])[0];
+  const base = cellsOf(proto.x);
+  const cell = (ref, s, v) => v == null || v === "" ? `<c r="${ref}"${s}/>` : typeof v === "number" ? `<c r="${ref}"${s}><v>${v}</v></c>`
+    : typeof v === "object" ? `<c r="${ref}"${s}><f>${v.f}</f><v>${v.v}</v></c>` : `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
+  const rebuild = (row, cells) => row.slice(0, row.indexOf(">")).replace(/\/$/, "") + ">" + [...cells].sort((p, q) => p[0].length - q[0].length || p[0].localeCompare(q[0])).map(p => p[1]).join("") + "</row>";
+  const bahts = rows.map(x => Math.round((x.amount * x.rate + 1e-9) * 100) / 100);
   const y = +month.slice(0, 4), m = +month.slice(5, 7);
-  const head = R.filter(r => r.n < first).map(r => r.n === 4 ? setCell(r.x, "A4", `<is><t xml:space="preserve">${X(`ประจำเดือน ${TXM_TH[m - 1]} ${y + 543} ${TXM_EN[m - 1]} ${y}`)}</t></is>`, "inlineStr") : r.x);
-  const tail = R.filter(r => r.n > old && r.n + shift > tr).map(r => move(r.x, r.n + shift));
-  const dxf = {}; (xml.match(/<conditionalFormatting sqref="[^"]*">[\s\S]*?<\/conditionalFormatting>/g) || []).forEach(c => { const col = attr(c.slice(0, c.indexOf(">") + 1), "sqref")[0]; if (/type="duplicateValues"/.test(c) && !dxf[col]) dxf[col] = attr(c, "dxfId"); });
-  let cf = Object.keys(dxf).map((col, i) => `<conditionalFormatting sqref="${col}${first}:${col}${last}"><cfRule type="duplicateValues" dxfId="${dxf[col]}" priority="${i + 1}"/></conditionalFormatting>`).join("");
-  let sheet = xml.slice(0, a) + head.join("") + data.join("") + totalRow + tail.join("") + xml.slice(b);
-  sheet = sheet.replace(/<conditionalFormatting [\s\S]*?<\/conditionalFormatting>/g, () => { const s = cf; cf = ""; return s; })
-    .replace(/(<dimension ref="[A-Z]+\d+:[A-Z]+)(\d+)"/, (q, p, n2) => `${p}${+n2 + shift}"`)
-    .replace(/(<autoFilter ref="A8:[A-Z]+)\d+"/, `$1${tr}"`)
-    .replace(/<selection pane="bottomLeft"[^>]*\/>/, '<selection pane="bottomLeft" activeCell="A9" sqref="A9"/>').replace(/(<pane [^>]*topLeftCell=")[A-Z]+\d+"/, `$1A9"`);
+  const out = R.map(r => {
+    if (r.n === 4) { const c = cellsOf(r.x); c.set("A", cell("A4", sOf(c.get("A")), `ประจำเดือน ${TXM_TH[m - 1]} ${y + 543} ${TXM_EN[m - 1]} ${y}`)); return rebuild(r.x, c); }
+    if (r.n >= 9 && r.n < total.n) {
+      const c = cellsOf(r.x), k = r.n - 9, x = rows[k], n = r.n;
+      const v = !x ? {} : { A: k + 1, B: sxDmy(x.blDate), C: sxDmy(x.cDate), D: x.declNo, E: sxDmy(x.invDate), F: x.invNo, G: x.buyer, H: "-", I: "-", J: "-", K: x.currency, L: x.amount, M: x.rate,
+        N: { f: `ROUND(L${n}*M${n},2)`, v: bahts[k] }, O: 0, P: 0, Q: { f: `N${n}+O${n}+P${n}`, v: bahts[k] }, R: sxNote(x, month) };
+      for (const col of "ABCDEFGHIJKLMNOPQR") {
+        if (col === "A" && !x) continue;   // ลำดับที่พิมพ์ไว้ในต้นแบบคงเดิม
+        const own = c.get(col), s = sOf(x ? base.get(col) : own);
+        if (own || x) c.set(col, cell(col + n, s, v[col]));
+      }
+      return rebuild(r.x, c);
+    }
+    if (r.n === total.n) {
+      const c = cellsOf(r.x);
+      c.forEach((t, col) => {
+        const f = (t.match(/<f>SUM\(([A-Z]+)(\d+):\1(\d+)\)<\/f>/) || null); if (!f) return;
+        const part = rows.map((x, k) => ({ x, k })).filter(p => p.k + 9 >= +f[2] && p.k + 9 <= +f[3]);
+        const sum = part.reduce((s, p) => s + (f[1] === "L" ? p.x.amount : f[1] === "N" || f[1] === "Q" ? bahts[p.k] : 0), 0);
+        c.set(col, cell(col + r.n, sOf(t), { f: `SUM(${f[1]}${f[2]}:${f[1]}${f[3]})`, v: sxRound(sum) }));
+      });
+      return rebuild(r.x, c);
+    }
+    return r.x;
+  });
+  const sheet = xml.slice(0, a) + out.join("") + xml.slice(b);
   await txSetText(get(path), sheet);
-  wb = wb.replace(/(<definedName name="_xlnm\.(?:_FilterDatabase|Print_Area)"[^>]*>[^<]*:\$[A-Z]+\$)\d+/g, `$1${tr}`);
-  await txSetText(get("xl/workbook.xml"), wb);
+  // ลิงก์ไปไฟล์ภายนอกที่ติดมากับต้นแบบทำให้ Excel เปิดไฟล์ไม่ได้ และไม่มีช่องใดในรายงานใช้: ตัดออก
+  if (!/<f>[^<]*\[\d+\]/.test(sheet) && files.some(f => f.name.startsWith("xl/externalLinks/"))) {
+    for (let i = files.length - 1; i >= 0; i--) if (files[i].name.startsWith("xl/externalLinks/")) files.splice(i, 1);
+    wb = wb.replace(/<externalReferences>[\s\S]*?<\/externalReferences>/, "").replace(/<definedName [^>]*>(?:'?\[\d+\][^<]*|#REF!)<\/definedName>/g, "");
+    await txSetText(get("xl/workbook.xml"), wb);
+    for (const name of ["xl/_rels/workbook.xml.rels", "[Content_Types].xml"]) await txSetText(get(name), (await txText(get(name))).replace(/<(?:Relationship|Override) [^>]*externalLink[^>]*\/>/g, ""));
+  }
   const ssf = get("xl/sharedStrings.xml");
   if (ssf) {
     const used = new Set(); let m2; const re = /<c [^>]*t="s"[^>]*>\s*<v>(\d+)<\/v>/g;
