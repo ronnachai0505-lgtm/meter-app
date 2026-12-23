@@ -72,6 +72,8 @@ function prefetch() {
   txLoad(); sxLoad();
 }
 addEventListener("beforeunload", e => { if (uploading || txBusy || sxBusy) { e.preventDefault(); e.returnValue = ""; } });   // กันปิด/รีเฟรชระหว่างส่งไฟล์
+/* ช่องวันที่/เดือนทุกหน้า: กดตรงไหนของช่องก็เปิดปฏิทิน ไม่ต้องเล็งไอคอน */
+addEventListener("click", e => { const i = e.target; if (i.matches && i.matches('input[type="date"],input[type="month"]') && !i.disabled && !i.readOnly && i.showPicker) try { i.showPicker(); } catch (x) {} });
 async function apiRaw(action, body) {
   let r;
   try { r = await fetch(C.API, { method: "POST", body: JSON.stringify(Object.assign({ action, token: tok }, body || {})) }); }

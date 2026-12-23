@@ -323,3 +323,4 @@ img.th.ld{background:linear-gradient(100deg,var(--surface2) 30%,color-mix(in srg
 .err .upst{color:var(--ink)}
 
 .more summary{cursor:pointer;padding:8px 2px;font-size:.88rem;color:var(--mute)}
+input[type="date"],input[type="month"]{cursor:pointer}
