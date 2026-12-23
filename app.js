@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const ls = { get: k => { try { return localStorage.getItem(k) || ""; } catch (e) { return window["__" + k] || ""; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { window["__" + k] = v; } }, del: k => { try { localStorage.removeItem(k); } catch (e) { window["__" + k] = ""; } } };
 const IC = {
-  camera: '<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>',
+  camera: '<path d="M10.5 22H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v6"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="m14 20 2 2 4-4"/>',
   check: '<circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
   out: '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>',
@@ -68,7 +68,7 @@ function api(action, body) {
 let prefetched = "";
 function prefetch() {
   if (!me || !hasTx() || prefetched === tok) return; prefetched = tok;
-  taxMonths(); txLoad(); sxLoad();
+  taxMonths(); Promise.all([txLoad(), sxLoad()]).then(badge);
 }
 addEventListener("beforeunload", e => { if (uploading || txBusy || sxBusy) { e.preventDefault(); e.returnValue = ""; } });   // กันปิด/รีเฟรชระหว่างส่งไฟล์
 /* ช่องวันที่/เดือนทุกหน้า: กดตรงไหนของช่องก็เปิดปฏิทิน ไม่ต้องเล็งไอคอน */
@@ -160,7 +160,9 @@ setInterval(() => document.querySelectorAll("[data-since]").forEach(e => e.textC
 const putHtml = (sel, html) => { const e = $(sel); if (e) e.innerHTML = html; };
 let txProg = "", sxProg = "";   // เก็บไว้ให้สถานะยังอยู่เมื่อหน้าวาดใหม่
 const pendN = () => items.filter(i => (i.status === "done" || i.status === "error") && canEdit(i)).length;
-function badge() { const b = document.querySelector('.tabs [data-t="send"]'); if (!b) return; let e = b.querySelector(".bdg"), n = pendN(); if (!n) { if (e) e.remove(); return; } if (!e) { e = document.createElement("i"); e.className = "bdg"; b.appendChild(e); } e.textContent = n; }
+/* ป้าย ! ที่ปุ่มตรวจไฟล์ = ยังมีงานค้างในเมนูใดเมนูหนึ่ง (กดดูในป๊อปอัพว่าเมนูไหน) */
+const unfinished = () => pendN() > 0 || !!(txData && txData.items.some(txOpen)) || !!(sxData && sxData.items.some(sxOpen));
+function badge() { const b = document.querySelector('.tabs [data-t="send"]'); if (!b) return; let e = b.querySelector(".bdg"); if (!unfinished()) { if (e) e.remove(); return; } if (!e) { e = document.createElement("i"); e.className = "bdg"; b.appendChild(e); } e.textContent = "!"; }
 async function poll() {
   if (!me || isAcc()) return;
   try { await refresh(); } catch (e) { schedule(); return; }
@@ -184,7 +186,7 @@ function openPick(kind) {
   const list = menus(), go = t => { tab = t; render(); };
   if (list.length === 1) return go(list[0][kind]);
   const el = document.createElement("div"); el.id = "pickbg"; el.className = "sheet-bg";
-  el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><h3>${kind === "send" ? "ส่งรูป / ตรวจเอกสาร ของเมนูไหน" : "ดูสรุปของเมนูไหน"}</h3>${list.map(m => `<button class="pick g-${m.cls}${tab === m[kind] ? " on" : ""}" data-go2="${m[kind]}">${ic(kind === "send" ? "camera" : "sheet")}<span><small>${m.dept}</small><b>${m[kind + "Name"]}</b></span>${kind === "send" ? `<span class="pc" data-pc="${m.send}"></span>` : ""}${ic("cr")}</button>`).join("")}<button class="btn sec" data-x2 style="margin-top:12px">ปิด</button></div>`;
+  el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><h3>${kind === "send" ? "ตรวจไฟล์ของเมนูไหน" : "ดูสรุปของเมนูไหน"}</h3>${list.map(m => `<button class="pick g-${m.cls}${tab === m[kind] ? " on" : ""}" data-go2="${m[kind]}">${ic(kind === "send" ? "camera" : "sheet")}<span><small>${m.dept}</small><b>${m[kind + "Name"]}</b></span>${kind === "send" ? `<span class="pc" data-pc="${m.send}"></span>` : ""}${ic("cr")}</button>`).join("")}<button class="btn sec" data-x2 style="margin-top:12px">ปิด</button></div>`;
   el.onclick = e => { const b = e.target.closest("[data-go2]"); if (b) { el.remove(); return go(b.dataset.go2); } if (e.target === el || e.target.closest("[data-x2]")) el.remove(); };
   document.body.appendChild(el);
   if (kind !== "send") return;
@@ -209,12 +211,12 @@ function render() {
   setBg(false);
   if (tab === "adm" && me.role !== "admin") tab = "home";
   const acc = isAcc(), isTx = ["tx", "txsum", "sx", "sxsum"].includes(tab); if (acc ? tab !== "home" && !isTx : isTx && !hasTx()) tab = "home";
-  const tb = [["home", "home", "เมนู"], ["send", "camera", "ส่งรูป"], ["sum", "sheet", "สรุป"]].concat(me.role === "admin" ? [["adm", "users", "ผู้ใช้"]] : []);
+  const tb = [["home", "home", "เมนู"], ["send", "camera", "ตรวจไฟล์"], ["sum", "sheet", "สรุป"]].concat(me.role === "admin" ? [["adm", "users", "ผู้ใช้"]] : []);
   const isOn = k => k === "send" || k === "sum" ? menus().some(m => m[k] === tab) : tab === k;
   $("#app").innerHTML = `<div class="top"><div class="brand"><span class="logo"><img src="logo-app.png" alt=""></span><span class="bn" translate="no">ChaCha APP<small class="by">by Ronnachai</small></span></div><div class="rt2"><button class="iconbtn" id="acct" aria-label="บัญชีของฉัน"><span class="av">${esc((me.name || me.user || "?").charAt(0).toUpperCase())}</span><span class="an">${esc(me.name)}</span>${ic("cd", "s")}</button></div></div>
   ${whereCard()}
   <div class="view" id="body"></div><div id="barbox"></div>
-  <nav class="tabs">${tb.map(([k, i, l]) => `<button data-t="${k}" class="${isOn(k) ? "on" : ""}">${ic(i)}${l}${k === "send" && pendN() ? `<i class="bdg">${pendN()}</i>` : ""}</button>`).join("")}</nav>`;
+  <nav class="tabs">${tb.map(([k, i, l]) => `<button data-t="${k}" class="${isOn(k) ? "on" : ""}">${ic(i)}${l}${k === "send" && unfinished() ? `<i class="bdg">!</i>` : ""}</button>`).join("")}</nav>`;
   wireTheme();
   $("#acct").onclick = openAcct;
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { const k = b.dataset.t; if (k === "send" || k === "sum") return openPick(k); tab = k; render(); });
@@ -721,8 +723,8 @@ function taxHero(sel, month, list, groups, waiting) {
   const n = k => list.filter(groups[k]).length;
   putHtml(sel, stageHero(`เดือน ${monthName(month)}`, n("saved"), list.length, [["รออ่าน", waiting], ["รอยืนยัน", n("check")], ["พร้อมบันทึก", n("ready")]]));
 }
-const txHero = () => { if (txData) taxHero("#txhero", txData.month, txData.items, TXF, txQueue); };
-const sxHero = () => { if (sxData) taxHero("#sxhero", sxData.month, sxData.items, SXF, sxQueue); };
+const txHero = () => { badge(); if (txData) taxHero("#txhero", txData.month, txData.items, TXF, txQueue); };
+const sxHero = () => { badge(); if (sxData) taxHero("#sxhero", sxData.month, sxData.items, SXF, sxQueue); };
 let txQueue = 0, sxQueue = 0;   // ไฟล์ที่ยังรอ AI อ่าน
 function paintHero() {
   const H = $("#hero"); if (!H) return;
