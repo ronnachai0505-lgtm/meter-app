@@ -166,8 +166,19 @@ function badge() { const b = document.querySelector('.tabs [data-t="send"]'); if
 async function poll() {
   if (!me || isAcc()) return;
   try { await refresh(); } catch (e) { schedule(); return; }
+  if (tab === "send") refreshLast();
   const s2 = sigOf();
   if (s2 !== sig) { sig = s2; const a = document.activeElement, typing = a && a.closest && a.closest("#list") && /INPUT|SELECT/.test(a.tagName); if (tab === "send" && !typing) paintItems(); else if (tab === "home") homeView(); badge(); }
+}
+/* ค่าครั้งก่อนอาจถูกหัวหน้าแก้หลังเปิดแอป: ดึงใหม่เป็นระยะ ไม่งั้นรายการที่ถูกแล้วจะยังบันทึกไม่ได้ */
+let lastAt = 0;
+async function refreshLast(force) {
+  if (!me || isAcc() || (!force && Date.now() - lastAt < 30000)) return; lastAt = Date.now();
+  try {
+    const j = await api("last"); if (!j.last || JSON.stringify(j.last) === JSON.stringify(last)) return;
+    last = j.last; snap();
+    const a = document.activeElement, typing = a && a.closest && a.closest("#list") && /INPUT|SELECT/.test(a.tagName); if (tab === "send" && !typing) paintItems();
+  } catch (e) { lastAt = 0; }
 }
 function schedule() { clearTimeout(pollT); if (!me || isAcc()) return; const fast = items.some(i => i.status === "waiting" || i.status === "reading"); pollT = setTimeout(() => { if (document.hidden) schedule(); else poll(); }, fast ? 5000 : 15000); }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && me) poll(); });
@@ -384,7 +395,7 @@ function confirmEdits(M) {
   const row = c => `<div class="crow"><span>${esc(c.id)} · ${dmy(c.d)}</span><span>${c.old == null ? "ว่าง" : fmtN(c.old)} → <b class="${c.val == null ? "bad" : ""}">${c.val == null ? "ลบ" : fmtN(c.val)}</b></span></div>`;
   const b = sheetBox(`<h3>ยืนยันการแก้ไข ${L.length} รายการ</h3><div class="clist">${L.map(row).join("")}</div>${warn.length ? `<div class="msg warn">⚠ ตรวจอีกครั้ง<br>${warn.map(esc).join("<br>")}</div>` : ""}<div class="hint">ระบบจะบันทึกประวัติผู้แก้ไว้ในแท็บ "ประวัติแก้ไข" ของชีท</div><div class="err" id="ee"></div><div class="brow"><button class="btn sec" id="ec">กลับไปแก้</button><button class="btn" id="eo">ยืนยันบันทึก</button></div>`);
   $("#ec").onclick = b.close;
-  $("#eo").onclick = async () => { const o = $("#eo"); o.disabled = true; try { await api("setReadings", { changes: L.map(c => ({ meter: c.id, date: c.d, old: c.old, value: c.val })) }); b.close(); mchg = {}; medit = false; monthData = null; toast("บันทึกการแก้ไข " + L.length + " รายการแล้ว"); monthView(); } catch (e) { $("#ee").textContent = e.message; o.disabled = false; } };
+  $("#eo").onclick = async () => { const o = $("#eo"); o.disabled = true; try { await api("setReadings", { changes: L.map(c => ({ meter: c.id, date: c.d, old: c.old, value: c.val })) }); b.close(); mchg = {}; medit = false; monthData = null; toast("บันทึกการแก้ไข " + L.length + " รายการแล้ว"); refreshLast(true); monthView(); } catch (e) { $("#ee").textContent = e.message; o.disabled = false; } };
 }
 function loadTpl() {
   if (window.METER_TPL) return Promise.resolve(window.METER_TPL);
@@ -512,6 +523,7 @@ function paintSum() {
   $("#cp").onclick = async () => { const tsv = ["ประเภทมิเตอร์\tชื่อมิเตอร์\tวันที่\tเลขมิเตอร์"].concat(j.rows.filter(r => r.cur).map(r => [r.type, r.name, dmy(j.date), r.cur.value].join("\t"))).join("\n"); try { await navigator.clipboard.writeText(tsv); toast("คัดลอกแล้ว " + n + " แถว"); } catch (e) { toast("คัดลอกไม่ได้", 1); } };
 }
 function sendView() {
+  refreshLast(true);
   $("#body").innerHTML = `<div id="hero"></div>
   <div class="card"><div class="drow"><span>วันที่ในรูป</span><input class="in" type="date" id="dt" value="${viewDay}" style="height:44px"></div>
   <div class="up" id="drop">${ic("up", "big")}<b>ถ่ายรูป / เลือกรูปมิเตอร์</b><div class="hint">เลือกได้หลายรูปพร้อมกัน หรือลากมาวางที่นี่</div>
