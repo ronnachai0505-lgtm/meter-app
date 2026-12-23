@@ -607,6 +607,7 @@ function shrink(file) {
   });
 }
 let uploading = false;
+const kick = () => { apiRaw("kick").catch(() => {}); };   // สั่งคลาวด์เริ่มอ่านทันที ไม่รอตัวตั้งเวลา
 const sentMap = () => { try { return JSON.parse(ls.get("msent") || "{}"); } catch (e) { return {}; } };
 async function fhash(f) { try { const d = await crypto.subtle.digest("SHA-256", await f.arrayBuffer()); return [...new Uint8Array(d)].slice(0, 12).map(x => x.toString(16).padStart(2, "0")).join(""); } catch (e) { return ""; } }
 async function upload(files) {
@@ -623,11 +624,11 @@ async function upload(files) {
         if (h && (seen.has(h) || (old && items.some(i => i.id === old.id)))) { dup++; continue; }   // รูปเดิมที่ส่งแล้วและยังอยู่ในรายการ
         if (h) seen.add(h);
         const s = await shrink(f), j = await api("upload", { filename: f.name.replace(/\.\w+$/, "") + ".jpg", mime: "image/jpeg", b64: s.b64, date, h });
-        img[j.id] = s.url; if (j.dup) dup++; else sent++; if (h) sm[h] = { id: j.id, t: t0 };
+        img[j.id] = s.url; if (j.dup) dup++; else if (++sent === 1) kick(); if (h) sm[h] = { id: j.id, t: t0 };
       } catch (e) { errs.push(f.name + ": " + e.message); }
     }
     Object.keys(sm).forEach(k => { if (t0 - sm[k].t > 3 * 864e5) delete sm[k]; }); ls.set("msent", JSON.stringify(sm));
-  } finally { uploading = false; if ($("#pick")) $("#pick").disabled = false; }
+  } finally { uploading = false; if ($("#pick")) $("#pick").disabled = false; if (sent) kick(); }
   const f2 = errs.length ? `<div class="ust-e"><b>ส่งไม่สำเร็จ <span class="bn">${errs.length}</span></b>${errs.slice(0, 3).map(x => `<small>${esc(x)}</small>`).join("")}<small>ลองเลือกรูปที่ส่งไม่สำเร็จใหม่อีกครั้ง</small></div>` : "";
   const foot = `<div class="ust-f"><button class="btn sm" id="seel">ดูรายการ</button><button class="x" id="clr">ปิด</button></div>`;
   if (sent) box(`<div class="upst ok"><div class="ust-h"><span class="ckc">${ic("check", "big")}</span><div><b>ส่งรูปสำเร็จแล้ว <span class="bn">${sent}</span></b><small>ไม่ต้องส่งซ้ำ ระบบกำลังอ่านรูปให้ ดูผลในรายการด้านล่าง</small></div></div>${dup ? `<div class="ust-n">ข้ามรูปที่เคยส่งแล้ว <span class="bn">${dup}</span></div>` : ""}${f2}${foot}</div>`);
