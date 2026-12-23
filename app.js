@@ -1555,7 +1555,7 @@ async function sxFill(buf, rows, month) {
   // เลขผู้เสียภาษี/สำนักงานของผู้ซื้อในประเทศ: ถ้ารายการไม่มี ใช้จากแถวผู้ซื้อชื่อเดียวกันในไฟล์ต้นแบบ
   const sst = get("xl/sharedStrings.xml"), strs = sst ? ((await txText(sst)).match(/<si\/>|<si>[\s\S]*?<\/si>/g) || []) : [];
   const txt = c => { if (!c) return ""; const v = (c.match(/<v>([^<]*)<\/v>/) || [])[1]; const src = /t="s"/.test(c) ? strs[+v] || "" : c; return (src.match(/<t[^>]*>[^<]*<\/t>/g) || []).map(t => t.replace(/<[^>]+>/g, "").replace(/&#(x?)([0-9a-fA-F]+);/g, (m, h, n) => String.fromCodePoint(parseInt(n, h ? 16 : 10))).replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")).join("") || (/t="s"/.test(c) ? "" : v || ""); };
-  const key = n => String(n || "").replace(/\(.*?\)|บริษัท|จำกัด|[\s\u0E47-\u0E4C]/g, ""), known = new Map();
+  const key = n => String(n || "").replace(/\(.*?\)|บริษัท|จำกัด|[\s\u0E47-\u0E4C]/g, "").replace(/อินเตอรไพร/g, "เอนเตอรไพร"), known = new Map();
   const dist = (a, b) => { const d = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { let prev = d[0]; d[0] = i; for (let k = 1; k <= b.length; k++) { const t = d[k]; d[k] = Math.min(d[k] + 1, d[k - 1] + 1, prev + (a[i - 1] === b[k - 1] ? 0 : 1)); prev = t; } } return d[b.length]; };
   const near = n => { const k = key(n); if (known.has(k)) return known.get(k); if (k.length < 8) return null; const m = [...known].filter(([o]) => dist(k, o) <= 2); return m.length === 1 ? m[0][1] : null; };
   const y = +month.slice(0, 4), m = +month.slice(5, 7);
