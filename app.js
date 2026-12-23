@@ -139,7 +139,9 @@ let flt = "check";
 const MANUAL_MS = 120000;
 function sentMs(s) { s = String(s || ""); let t = Date.parse(s.replace(" ", "T")); if (isNaN(t)) t = Date.parse(s); return t; }
 function stale(i) { const t = sentMs(i.sent); return (i.status === "waiting" || i.status === "reading") && !isNaN(t) && Date.now() - t > MANUAL_MS; }
-function setItems(list) { const old = {}; items.forEach(i => old[i.id] = i); items = list.map(i => { i.date = nd(i.date); if (!wk.online && stale(i)) { i.status = "done"; i.manual = true; i.result = i.result || {}; } const o = old[i.id]; if (o) i.dsel = o.dsel; if (o && i.status === "done") { i.pick = o.pick; i.val = o.val; i.dup = o.dup; i.sel = o.sel; i.ack = o.ack; } return i; }); schedule(); }
+/* โหลดซ้ำต้องได้ object ตัวเดิม: การ์ดบนจอผูกกับ object นี้อยู่ ถ้าสร้างใหม่โดยไม่วาดจอ ช่องติ๊กจะไม่ตรงกับข้อมูล */
+function keepRef(o, n) { if (!o || o === n) return n; Object.keys(o).forEach(k => delete o[k]); return Object.assign(o, n); }
+function setItems(list) { const old = {}; items.forEach(i => old[i.id] = i); items = list.map(i => { i.date = nd(i.date); if (!wk.online && stale(i)) { i.status = "done"; i.manual = true; i.result = i.result || {}; } const o = old[i.id]; if (o) i.dsel = o.dsel; if (o && i.status === "done") { i.pick = o.pick; i.val = o.val; i.dup = o.dup; i.sel = o.sel; i.ack = o.ack; } return keepRef(o, i); }); schedule(); }
 let listSig = "";
 async function refresh() { const j = await api("list", { sig: listSig }); wk = j.worker || wk; if (j.same) { if (!wk.online) setItems(items); else schedule(); return; } listSig = j.sig || ""; setItems(j.items); snap(); }
 /* ทุกคนเห็นรูปของทุกคนร่วมกัน: ดึงรายการใหม่เป็นระยะ (5 วิ ถ้ามีรูปกำลังอ่าน, ไม่เช่นนั้น 15 วิ) แล้ววาดใหม่เฉพาะเมื่อมีอะไรเปลี่ยน */
@@ -999,7 +1001,7 @@ async function txLoad() {
     if (j.vendors) txVendors = j.vendors;
     const old = {}; if (txData && txData.month === m) txData.items.forEach(i => old[i.id] = i);
     const same = txData && txData.month === m && txData.items.length === j.items.length && j.items.every(i => old[i.id] && old[i.id].status === i.status);
-    txData = { month: m, ai: j.ai, company: j.company, items: j.items.map(i => Object.assign(i, old[i.id] ? { _f: old[i.id]._f, _edit: old[i.id]._edit, _url: old[i.id]._url, _ack: old[i.id]._ack, sel: old[i.id].sel, dsel: old[i.id].dsel } : {})) };
+    txData = { month: m, ai: j.ai, company: j.company, items: j.items.map(i => Object.assign(i, old[i.id] ? { _f: old[i.id]._f, _edit: old[i.id]._edit, _url: old[i.id]._url, _ack: old[i.id]._ack, sel: old[i.id].sel, dsel: old[i.id].dsel } : {})).map(i => keepRef(old[i.id], i)) };
     const a = document.activeElement, typing = a && a.closest && a.closest("#txlist");
     if (m === txMonth && $("#txbody") && !(same && typing)) txPaint();
   } catch (e) { if (m === txMonth && $("#txbody") && !(txData && txData.month === m)) $("#txbody").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; }
@@ -1399,7 +1401,7 @@ async function sxLoad() {
     const j = await api("tx_s_list", { month: m });
     const old = {}; if (sxData && sxData.month === m) sxData.items.forEach(i => old[i.id] = i);
     const same = sxData && sxData.month === m && sxData.items.length === j.items.length && j.items.every(i => old[i.id] && old[i.id].status === i.status);
-    sxData = { month: m, ai: j.ai, tpl: j.tpl, items: j.items.map(i => Object.assign(i, old[i.id] ? { _f: old[i.id]._f, _edit: old[i.id]._edit, _ack: old[i.id]._ack, _url: old[i.id]._url, _sel: old[i.id]._sel, _open: old[i.id]._open } : {})) };
+    sxData = { month: m, ai: j.ai, tpl: j.tpl, items: j.items.map(i => Object.assign(i, old[i.id] ? { _f: old[i.id]._f, _edit: old[i.id]._edit, _ack: old[i.id]._ack, _url: old[i.id]._url, _sel: old[i.id]._sel, _open: old[i.id]._open } : {})).map(i => keepRef(old[i.id], i)) };
     if (m === sxMonth && !same) sxPaint();
   } catch (e) { if (m === sxMonth && $("#sxbody") && !(sxData && sxData.month === m)) $("#sxbody").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; }
 }
