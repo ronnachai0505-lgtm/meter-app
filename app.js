@@ -350,7 +350,7 @@ function paintMonth() {
     });
   }
   const filled = M.rows.filter(r => Object.keys(r.v).length).length;
-  $("#mbody").innerHTML = `<div class="mtool">${dept ? "" : `<div class="smode sm2"><button data-s="read" class="${!use ? "on" : ""}">เลขมิเตอร์</button><button data-s="use" class="${use ? "on" : ""}">ใช้ไป</button></div>`}${canE ? `<button class="btn sm sec" id="me">${medit ? "ออกจากโหมดแก้ไข" : "แก้ไข"}</button>` : ""}<span class="mcnt">${filled}/${M.rows.length} มิเตอร์มีค่า</span><button class="btn sm sec" id="cm">${ic("copy", "s")}คัดลอก</button><button class="btn sm" id="xm">${ic("dl", "s")}Export Excel</button></div>
+  $("#mbody").innerHTML = `<div class="mtool">${dept ? "" : `<div class="smode sm2"><button data-s="read" class="${!use ? "on" : ""}">เลขมิเตอร์</button><button data-s="use" class="${use ? "on" : ""}">ใช้ไป</button></div>`}${canE ? `<button class="btn sm sec" id="me">${medit ? "ออกจากโหมดแก้ไข" : "แก้ไข"}</button>` : ""}${["admin", "lead"].includes(me.role) ? `<button class="btn sm sec" id="mtpl">อัปเดตไฟล์ต้นแบบ</button>` : ""}<span class="mcnt">${filled}/${M.rows.length} มิเตอร์มีค่า</span><button class="btn sm sec" id="cm">${ic("copy", "s")}คัดลอก</button><button class="btn sm" id="xm">${ic("dl", "s")}Export Excel</button></div>
   ${medit ? `<div class="mebar"><span>แตะช่องตัวเลขที่ต้องการแก้ไขหรือลบ · ช่องที่แก้แล้วเป็นสีเหลือง</span><button class="btn sm sec" id="mcx"${nch ? "" : " disabled"}>ยกเลิกที่แก้</button><button class="btn sm" id="msv"${nch ? "" : " disabled"}>บันทึก${nch ? " " + nch + " รายการ" : ""}</button></div>` : ""}
   <div class="mgrid"><table class="mt${mfull && !dept ? " full" : ""}"><thead><tr>${hd}</tr></thead><tbody>${rows}</tbody></table></div><div class="mnote">${dept || use ? "ใช้ไปของวัน = เลขวันถัดไป − เลขวันนั้น (เหมือนไฟล์ 每日消耗)" : "แดง = ค่าลดลงจากวันก่อน ตรวจกับรูป"}</div>`;
   document.querySelectorAll(".sm2 button").forEach(b => b.onclick = () => { monthShow = b.dataset.s; ls.set("mshow", monthShow); paintMonth(); });
@@ -360,6 +360,7 @@ function paintMonth() {
   if ($("#msv")) $("#msv").onclick = () => confirmEdits(M);
   $("#mbody").onclick = medit ? e => { const t = e.target.closest("td.ed"); if (t) editCell(M, t.dataset.k); } : null;
   document.querySelectorAll("tr.mg[data-g]").forEach(b => b.onclick = () => { sumOpen[b.dataset.g] = !isOpen(b.dataset.g); ls.set("msumopen", JSON.stringify(sumOpen)); paintMonth(); });
+  if ($("#mtpl")) $("#mtpl").onclick = meterTplPick;
   $("#cm").onclick = async () => {
     const hd = M.days.map(dmy), L = [];
     if (dept) {
@@ -371,7 +372,7 @@ function paintMonth() {
     }
     try { await navigator.clipboard.writeText(L.join("\n")); toast("คัดลอกแล้ว " + (L.length - 1) + " แถว"); } catch (e) { toast("คัดลอกไม่ได้", 1); }
   };
-  $("#xm").onclick = () => { if (!filled) return toast("ยังไม่มีค่าให้ส่งออก", 1); loadTpl().then(T => exportMonth(M, T)).catch(e => toast("ส่งออกไม่ได้: " + e.message, 1)); };
+  $("#xm").onclick = () => { if (!filled) return toast("ยังไม่มีค่าให้ส่งออก", 1); meterTemplate().then(T => exportMonth(M, T)).catch(e => toast("ส่งออกไม่ได้: " + e.message, 1)); };
   const cur = document.querySelector("th.td"); if (cur) { const g = document.querySelector(".mgrid"); g.scrollLeft = Math.max(0, cur.offsetLeft - g.clientWidth / 2); }
 }
 function effRd(M, r, d) { const c = mchg[r.id + "|" + d]; return c ? c.val : M.rd(r, d); }
@@ -401,6 +402,67 @@ function loadTpl() {
   if (window.METER_TPL) return Promise.resolve(window.METER_TPL);
   return new Promise((ok, no) => { const s = document.createElement("script"); s.src = "tpl.js?v=43"; s.onload = () => window.METER_TPL ? ok(window.METER_TPL) : no(new Error("ไม่พบแม่แบบไฟล์")); s.onerror = () => no(new Error("โหลดแม่แบบไฟล์ไม่ได้ (ต้องต่อเน็ตครั้งแรก)")); document.head.appendChild(s); });
 }
+/* ต้นแบบมิเตอร์ที่หัวหน้าอัปโหลด (เก็บใน Drive): เอาสไตล์ ความกว้างคอลัมน์ เงื่อนไขสี ลำดับมิเตอร์ และกราฟ ข้อมูล/สูตรยังสร้างใหม่ตามเดือน */
+async function parseMeterTpl(buf, base) {
+  const files = await txUnzip(buf), get = async n => files[n] ? await files[n]() : "";
+  const dom = async n => new DOMParser().parseFromString(await get(n), "application/xml"), all = (d, t) => [...d.getElementsByTagName(t)];
+  if (!files["xl/workbook.xml"] || !files["xl/styles.xml"]) throw new Error("ไฟล์ไม่ใช่ Excel (.xlsx)");
+  const rels = {}; all(await dom("xl/_rels/workbook.xml.rels"), "Relationship").forEach(r => rels[r.getAttribute("Id")] = r.getAttribute("Target").replace(/^\/?(xl\/)?/, "xl/"));
+  const list = all(await dom("xl/workbook.xml"), "sheet").map(s => ({ name: s.getAttribute("name"), path: rels[s.getAttribute("r:id")] }));
+  if (list.length < 3 || list[1].name !== "每日消耗" || list[2].name !== "部门汇总") throw new Error("ต้องเป็นไฟล์ Meter รายเดือนที่มีชีท Table, 每日消耗, 部门汇总");
+  const strs = all(await dom("xl/sharedStrings.xml"), "si").map(si => all(si, "t").filter(t => t.parentNode.nodeName !== "rPh").map(t => t.textContent).join(""));
+  const sheets = {}, order = [], drawing = base.sheets[3].tail.match(/<drawing [^>]*\/>/)[0];
+  for (const n of [1, 2, 3]) {
+    const xml = await get(list[n - 1].path), m = /<sheetData\s*\/>|<sheetData>[\s\S]*<\/sheetData>/.exec(xml);
+    if (!m) throw new Error("อ่านชีท " + list[n - 1].name + " ไม่ได้");
+    const rows = [];
+    for (const [, ra, , body] of m[0].matchAll(/<row ([^>]*?)(\/>|>([\s\S]*?)<\/row>)/g)) {
+      const r = Number((/\br="(\d+)"/.exec(ra) || [])[1]); if (!r || r > 200) continue;
+      const st = [];
+      for (const [, ca, inner] of (body || "").matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const [, L] = /\br="([A-Z]+)/.exec(ca) || [, ""], c = [...L].reduce((s, ch) => s * 26 + ch.charCodeAt(0) - 64, 0); if (!c || c > 80) continue;
+        st[c - 1] = Number((/\bs="(\d+)"/.exec(ca) || [])[1] || 0);
+        if (n === 1 && c === 2 && r > 1) {
+          const v = (/<(?:v|t)[^>]*>([\s\S]*?)<\/(?:v|t)>/.exec(inner || "") || [])[1];
+          if (v != null) order.push(/\bt="s"/.test(ca) ? strs[+v] : new DOMParser().parseFromString(v, "text/html").documentElement.textContent);
+        }
+      }
+      const runs = []; for (let i = 0; i < st.length; i++) { const s = st[i] || 0, last = runs[runs.length - 1]; if (last && last[0] === s) last[1]++; else runs.push([s, 1]); }
+      rows.push([r, ra.replace(/\b(r|spans)="[^"]*"/g, "").replace(/\s+/g, " ").trim(), runs]);
+    }
+    let tail = xml.slice(m.index + m[0].length)
+      .replace(/<(drawing|legacyDrawing|legacyDrawingHF|picture)\b[^>]*\/>/g, "").replace(/<(tableParts|hyperlinks|oleObjects|controls)\b[\s\S]*?<\/\1>/g, "").replace(/ r:id="[^"]*"/g, "");
+    if (n === 3) tail = tail.replace(/<extLst>|<\/worksheet>/, x => drawing + x);
+    sheets[n] = { head: xml.slice(0, m.index).replace(/<dimension ref="[^"]*"\/>/, '<dimension ref="@DIM@"/>'), tail, rows };
+  }
+  const out = Object.assign({}, base.files);
+  for (const p of ["xl/styles.xml", "xl/theme/theme1.xml"]) if (files[p]) out[p] = await get(p);
+  const isArt = p => /^xl\/(charts|drawings)\/.*[^\/]$/.test(p), want = Object.keys(base.files).filter(isArt).sort(), have = Object.keys(files).filter(isArt).sort();
+  const chartsKept = want.join() !== have.join();
+  if (!chartsKept) for (const p of want) out[p] = (await get(p)).replace(/\$M\$(\d+):\$[A-Z]+\$(\d+)/g, "$$M$$$1:$$U$$$2");
+  return { sheets, files: out, order: order.length ? order : base.order, chartsKept };
+}
+async function meterTemplate() {
+  const base = await loadTpl();
+  try { const j = await api("meter_tpl"); if (j.b64) return await parseMeterTpl(Uint8Array.from(atob(j.b64), c => c.charCodeAt(0)).buffer, base); }
+  catch (e) { toast("ใช้ต้นแบบเดิม: " + e.message, 1); }
+  return base;
+}
+function meterTplPick() {
+  const f = document.createElement("input"); f.type = "file"; f.accept = ".xlsx";
+  f.onchange = async () => {
+    const file = f.files[0], btn = $("#mtpl"); if (!file) return;
+    if (btn) { btn.disabled = true; btn.textContent = "กำลังบันทึก…"; }
+    try {
+      const T = await parseMeterTpl(await file.arrayBuffer(), await loadTpl());
+      const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+      await api("meter_tpl_set", { b64: url.split(",")[1] });
+      toast("บันทึกไฟล์ต้นแบบแล้ว" + (T.chartsKept ? " (กราฟใช้แบบเดิม)" : ""));
+    } catch (e) { toast(e.message, 1); }
+    if (btn) { btn.disabled = false; btn.textContent = "อัปเดตไฟล์ต้นแบบ"; }
+  };
+  f.click();
+}
 /* ส่งออกเป็นไฟล์เดียวกับต้นแบบ: ฟอนต์ สี ขนาดคอลัมน์ กราฟ เงื่อนไขสี มาจากแม่แบบ (tpl.js) ส่วนข้อมูลและสูตรสร้างใหม่ตามเดือน */
 function exportMonth(M, T) {
   const X = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -408,7 +470,7 @@ function exportMonth(M, T) {
   const ser = d => Math.round((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 864e5);
   const mo = Number(M.j.month.slice(5)), T1 = `Table ${mo}`, T1q = `'${T1}'`, D2 = "每日消耗", D3 = "部门汇总", nd = M.nd, typ = t => t === "Gas" ? "GAS" : t;
   const sc = r => /^MDB-\d+$/.test(r.id) ? 1000 : 1; // MDB-01..03 ในไฟล์จริงเก็บเป็น kWh (ชีทแอปเก็บหาร 1000)
-  const byId = M.byId, RW = T.order.map(id => byId[id]).filter(Boolean).concat(M.rows.filter(r => !T.order.includes(r.id)));
+  const byId = M.byId, listed = [...new Set(T.order.map(k => byId[k] || byId[String(k).split(/\s+/)[0]] || M.rows.find(r => r.name === k)).filter(Boolean))], RW = listed.concat(M.rows.filter(r => !listed.includes(r)));
   const NUM = (v, f) => +(v * f).toFixed(3);
   // cells[sheet][row][col] = {k:"s"|"n"|"f", v, f, a}
   const C = { 1: {}, 2: {}, 3: {} };
