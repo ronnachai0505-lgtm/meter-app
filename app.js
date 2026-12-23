@@ -692,12 +692,25 @@ function wireDel(dl) {
   };
   upd();
 }
+/* หน้าตรวจทุกหน้า (มิเตอร์ ภาษีซื้อ ภาษีขาย) ใช้แถบสถานะและกล่องวางไฟล์แบบเดียวกัน */
+function stageHero(label, saved, total, chips) {
+  const pct = total ? saved / total : 0, circ = 2 * Math.PI * 38;
+  return `<div class="hero"><div><div class="eyebrow">${label}</div><h2>${saved}/${total} บันทึกแล้ว</h2><div class="chips">${chips.map(([t, n]) => `<span class="chip">${t} ${n}</span>`).join("")}</div></div>
+  <svg class="ring" viewBox="0 0 92 92"><circle class="rb" cx="46" cy="46" r="38"/><circle class="rf" cx="46" cy="46" r="38" stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - pct)}"/><text x="46" y="52" text-anchor="middle">${Math.round(pct * 100)}%</text></svg></div>`;
+}
+const dropZone = (id, title, hint, file, accept, pick, btn) => `<div class="up" id="${id}">${ic("up", "big")}<b>${title}</b><div class="hint">${hint}</div><input type="file" id="${file}" accept="${accept}" multiple hidden><button class="btn sm" id="${pick}" style="margin:0 auto">${ic("camera", "s")}${btn}</button></div>`;
+const monthName = m => `${m.slice(5)}/${m.slice(0, 4)}`;
+function taxHero(sel, month, list, groups, waiting) {
+  const n = k => list.filter(groups[k]).length;
+  putHtml(sel, stageHero(`เดือน ${monthName(month)}`, n("saved"), list.length, [["รออ่าน", waiting], ["รอยืนยัน", n("check")], ["พร้อมบันทึก", n("ready")]]));
+}
+const txHero = () => { if (txData) taxHero("#txhero", txData.month, txData.items, TXF, txQueue); };
+const sxHero = () => { if (sxData) taxHero("#sxhero", sxData.month, sxData.items, SXF, sxQueue); };
+let txQueue = 0, sxQueue = 0;   // ไฟล์ที่ยังรอ AI อ่าน
 function paintHero() {
   const H = $("#hero"); if (!H) return;
-  const t = today(), mine = items.filter(i => i.date === t), n = mine.length, s = mine.filter(i => i.status === "saved").length, w = mine.filter(i => i.status === "waiting" || i.status === "reading").length, rd = items.filter(i => i.status === "done").length, oth = items.filter(i => i.status === "done" && i.user !== me.user).length;
-  const pct = n ? s / n : 0, circ = 2 * Math.PI * 38;
-  H.innerHTML = (wk.online || !items.some(i => i.manual) ? "" : `<div class="msg warn offl">${ic("warn", "s")}<span>ระบบอ่านรูปอัตโนมัติยังไม่ตอบ รูปที่รอเกิน 2 นาทีให้กรอกเลขเองจากรูป</span></div>`) + `<div class="hero"><div><div class="eyebrow">วันนี้ ${t}</div><h2>${s}/${n} บันทึกแล้ว</h2><div class="chips"><span class="chip">รออ่าน ${w}</span><span class="chip">รอตรวจ ${rd}</span>${oth ? `<span class="chip">ของคนอื่น ${oth}</span>` : ""}</div></div>
-  <svg class="ring" viewBox="0 0 92 92"><circle class="rb" cx="46" cy="46" r="38"/><circle class="rf" cx="46" cy="46" r="38" stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - pct)}"/><text x="46" y="52" text-anchor="middle">${Math.round(pct * 100)}%</text></svg></div>`;
+  const day = dayItems(), n = day.length, s = day.filter(i => i.status === "saved").length, w = day.filter(i => i.status === "waiting" || i.status === "reading").length, oth = day.filter(i => i.status === "done" && i.user !== me.user).length;
+  H.innerHTML = (wk.online || !items.some(i => i.manual) ? "" : `<div class="msg warn offl">${ic("warn", "s")}<span>ระบบอ่านรูปอัตโนมัติยังไม่ตอบ รูปที่รอเกิน 2 นาทีให้กรอกเลขเองจากรูป</span></div>`) + stageHero(`วันที่ ${dmy(viewDay)}`, s, n, [["รออ่าน", w], ["รอยืนยัน", day.filter(FL.check).length], ["พร้อมบันทึก", day.filter(FL.ready).length]].concat(oth ? [["ของคนอื่น", oth]] : []));
 }
 function bulk() { const rd = items.filter(isReady); rd.forEach(i => { if (!i.sel) i.sel = false; }); return { rd, sel: rd.filter(i => i.sel), wait: items.filter(i => i.status === "done" && canEdit(i)).length - rd.length, busy: items.filter(i => i.status === "waiting" || i.status === "reading").length }; }
 function paintBar() {
@@ -877,7 +890,7 @@ function txView(seg) {
   txSeg = seg; if (!txMonth) txMonth = today().slice(0, 7);
   $("#barbox").innerHTML = "";
   $("#body").innerHTML = `${isAcc() ? "" : `<div class="smode">${[["tx", "ใบกำกับ"], ["txsum", "สรุป"]].map(([k, l]) => `<button data-x="${k}" class="${tab === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
-  <div class="card slim"><div class="drow" style="margin:0"><span>เดือนที่รายงาน</span><input class="in" type="month" id="txm" value="${txMonth}" style="height:44px"></div></div><div id="txbody"><div class="empty">กำลังโหลด…</div></div>`;
+  <div class="card slim" id="txmc"><div class="drow mrow" style="margin:0 0 4px"><span>เดือนที่รายงาน</span><input class="in" type="month" id="txm" value="${txMonth}" style="height:44px"></div></div><div id="txbody"><div class="empty">กำลังโหลด…</div></div>`;
   document.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { tab = b.dataset.x; render(); });
   $("#txm").onchange = e => { txMonth = e.target.value || today().slice(0, 7); txData = null; txView(txSeg); };
   txLoad();
@@ -925,6 +938,7 @@ function txPaintList() {
 /* ตัวเลขบนแท็บ ปุ่มเลือกลบ และแถบบันทึกด้านล่าง (ไม่วาดการ์ดใหม่ จึงไม่ขัดตอนพิมพ์) */
 function txTick() {
   const bar = $("#barbox"), tool = $("#txtool"); if (!tool || !bar || txSeg !== "doc" || !txData) return;
+  txHero();
   const items = txData.items; document.querySelectorAll("#txflt [data-n]").forEach(e => e.textContent = items.filter(TXF[e.dataset.n]).length);
   const shown = new Set([...document.querySelectorAll("#txlist .txc")].map(e => e.dataset.id)), dl = items.filter(i => shown.has(i.id) && txCanDel(i)), key = txFlt === "ready" ? "sel" : "dsel", picked = dl.filter(i => i[key]);
   tool.innerHTML = dl.length && txFlt !== "saved" && txFlt !== "all" ? `<div class="brow" style="margin:6px 0 10px"><button class="btn sec" id="txdall">${picked.length === dl.length ? "ไม่เลือกเลย" : "เลือกทั้งหมด (" + dl.length + ")"}</button><button class="btn" id="txddel" style="background:var(--bad);opacity:${picked.length && !txWorking ? 1 : .5}" ${picked.length && !txWorking ? "" : "disabled"}>ลบที่เลือก (${picked.length})</button></div>` : "";
@@ -967,15 +981,16 @@ async function txDelMany(sel) {
   txWorking = false; txPaintList(); toast("ลบแล้ว " + ok + " รูป" + (bad ? " · ลบไม่ได้ " + bad : ""), bad ? 1 : 0);
 }
 function txPaintDocs() {
-  const adm = me.role === "admin", saved = txData.items.filter(i => i.status === "saved").length;
-  $("#txbody").innerHTML = `<div class="card"><div class="up" id="txdrop">${ic("up", "big")}<b>ถ่ายรูป / เลือกรูปหรือ PDF ใบกำกับภาษี</b><div class="hint">รูปละหนึ่งใบ · PDF สแกนรวมหลายใบได้ (ไม่เกิน 10 MB)</div>
-  <input type="file" id="txf" accept="image/&#42;,application/pdf" multiple hidden><button class="btn sm" id="txpick" style="margin:0 auto">${ic("camera", "s")}เลือกรูป / PDF</button></div>
+  const adm = me.role === "admin";
+  const mrow = $("#body .mrow");
+  $("#txbody").innerHTML = `<div id="txhero"></div><div class="card">${dropZone("txdrop", "ถ่ายรูป / เลือกรูปหรือ PDF ใบกำกับภาษี", "รูปละหนึ่งใบ · PDF สแกนรวมหลายใบได้ (ไม่เกิน 10 MB) · หรือลากมาวางที่นี่", "txf", "image/&#42;,application/pdf", "txpick", "เลือกรูป / PDF")}
+  <div id="txprog" aria-live="polite">${txProg}</div><div class="err" id="txe"></div>
   <div class="msg${txData.ai ? " ok" : " warn"}">${ic(txData.ai ? "sheet" : "warn", "s")}<span>${txData.ai ? "เปิดอ่านด้วย AI อยู่ ตรวจทุกช่องกับรูปก่อนบันทึก" : "ยังไม่เปิดอ่านด้วย AI ส่งรูปแล้วกรอกเองได้"}</span></div>
-  <div class="brow wrapb">${adm ? `<button class="btn sm sec" id="txai">${txData.ai ? "ปิดการอ่านด้วย AI" : "เปิดอ่านด้วย AI"}</button>` : ""}<button class="btn sm sec" id="tximp">นำเข้ารายชื่อผู้ขายจาก Excel</button><input type="file" id="tximpf" accept=".xlsx" hidden></div>
-  <div class="hint" style="font-size:.82rem;color:var(--mute)">รายชื่อผู้ขาย ${txVendors.length} ราย · บันทึกแล้ว ${saved} ใบ</div>
-  <div class="err" id="txe"></div><div id="txprog" aria-live="polite">${txProg}</div></div>
+  <details class="more"><summary>ตั้งค่าและรายชื่อผู้ขาย (${txVendors.length} ราย)</summary><div class="brow wrapb">${adm ? `<button class="btn sm sec" id="txai">${txData.ai ? "ปิดการอ่านด้วย AI" : "เปิดอ่านด้วย AI"}</button>` : ""}<button class="btn sm sec" id="tximp">นำเข้ารายชื่อผู้ขายจาก Excel</button><input type="file" id="tximpf" accept=".xlsx" hidden></div></details></div>
   <datalist id="txvl">${[...new Set(txVendors.map(v => v[0]))].map(n => `<option value="${esc(n)}"></option>`).join("")}</datalist>
   <div class="flt" id="txflt"></div><div id="txtool"></div><div id="txlist"></div>`;
+  if (mrow) { $("#txdrop").before(mrow); const c = $("#txmc"); if (c) c.remove(); }
+  txHero();
   $("#txpick").onclick = () => $("#txf").click(); $("#txf").onchange = e => txUpload([...e.target.files]);
   const d = $("#txdrop"); d.ondragover = e => { e.preventDefault(); d.classList.add("on"); }; d.ondragleave = () => d.classList.remove("on");
   d.ondrop = e => { e.preventDefault(); d.classList.remove("on"); txUpload([...e.dataTransfer.files]); };
@@ -1100,7 +1115,7 @@ async function txUpload(files) {
   txFlt = "all"; txPaintList();
   const t0 = Date.now(), prog = h => { txProg = h; putHtml("#txprog", h); };
   for (let i = 0; i < files.length; i++) {
-    prog(busyCard("กำลังส่งไฟล์", "อย่าปิดหน้านี้", i + 1, files.length, t0));
+    txQueue = files.length - i; txHero(); prog(busyCard("กำลังส่งไฟล์", "อย่าปิดหน้านี้", i + 1, files.length, t0));
     try {
       const pdf = files[i].type === "application/pdf";
       if (pdf) { if (files[i].size > 10 * 1024 * 1024) throw new Error("ไฟล์ PDF เกิน 10 MB แบ่งสแกนเป็นหลายไฟล์"); prog(busyCard("AI กำลังอ่านไฟล์", "อาจใช้เวลาเป็นนาที อย่าปิดหน้านี้", i + 1, files.length, t0)); }
@@ -1113,7 +1128,7 @@ async function txUpload(files) {
       });
     } catch (e) { fails.push(files[i].name + ": " + e.message); }
   }
-  txBusy = false; txTick(); prog(read.length ? `<div class="upst ok"><small>${read.map(esc).join("<br>")}</small></div>` : "");
+  txBusy = false; txQueue = 0; txTick(); prog(read.length ? `<div class="upst ok"><small>${read.map(esc).join("<br>")}</small></div>` : "");
   const e = $("#txe"); if (e) e.textContent = fails.join(" · ");
   const f = $("#txf"); if (f) f.value = "";
 }
@@ -1271,8 +1286,8 @@ function sxView(seg) {
   sxSeg = seg; if (!sxMonth) sxMonth = today().slice(0, 7);
   $("#barbox").innerHTML = "";
   $("#body").innerHTML = `${isAcc() ? "" : `<div class="smode">${[["sx", "เอกสาร"], ["sxsum", "สรุป"]].map(([k, l]) => `<button data-x="${k}" class="${tab === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
-  <div class="card slim"><div class="drow" style="margin:0"><span>เดือนที่รายงาน</span><input class="in" type="month" id="sxm" value="${sxMonth}" style="height:44px"></div></div><div id="sxbody"><div class="empty">กำลังโหลด…</div></div>`;
-  $("#body").classList.toggle("wide", true);
+  <div class="card slim" id="sxmc"><div class="drow mrow" style="margin:0 0 4px"><span>เดือนที่รายงาน</span><input class="in" type="month" id="sxm" value="${sxMonth}" style="height:44px"></div></div><div id="sxbody"><div class="empty">กำลังโหลด…</div></div>`;
+  $("#body").classList.toggle("wide", false);
   document.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { tab = b.dataset.x; render(); });
   $("#sxm").onchange = e => { sxMonth = e.target.value || today().slice(0, 7); sxData = null; sxView(sxSeg); };
   sxLoad();
@@ -1320,12 +1335,15 @@ let sxFlt = "";
 const sxShown = () => sxData.items.filter(SXF[sxFlt]).sort((a, b) => Number(!sxOpen(a)) - Number(!sxOpen(b)) || (a.cDate || "9999").localeCompare(b.cDate || "9999"));
 function sxPaintDocs() {
   if (!sxFlt) sxFlt = sxData.items.some(SXF.check) ? "check" : sxData.items.some(SXF.ready) ? "ready" : "all";
-  $("#sxbody").innerHTML = `<div class="sxc"><div class="card"><div class="up" id="sxdrop">${ic("up", "big")}<b>เลือก PDF ชุดเอกสารส่งออก</b><div class="hint">ไฟล์เดียวมีหลายชุดได้ (ไม่เกิน 10 MB) · เลือกหลายไฟล์พร้อมกันหรือลากมาวางได้</div><button class="btn sm" id="sxpick" ${sxData.ai && !sxBusy ? "" : "disabled"}>${ic("camera", "s")}เลือก PDF</button></div>
-  <input type="file" id="sxf" accept="application/pdf" multiple hidden><div id="sxprog" aria-live="polite">${sxProg}</div><div class="err" id="sxe" aria-live="polite"></div>
+  const mrow = $("#body .mrow");
+  $("#sxbody").innerHTML = `<div class="sxc"><div id="sxhero"></div><div class="card">${dropZone("sxdrop", "เลือก PDF ชุดเอกสารส่งออก", "ไฟล์เดียวมีหลายชุดได้ (ไม่เกิน 10 MB) · เลือกหลายไฟล์พร้อมกัน · หรือลากมาวางที่นี่", "sxf", "application/pdf", "sxpick", "เลือก PDF")}
+  <div id="sxprog" aria-live="polite">${sxProg}</div><div class="err" id="sxe" aria-live="polite"></div>
   <div class="msg${sxData.ai ? " ok" : " warn"}">${ic(sxData.ai ? "sheet" : "warn", "s")}<span>${sxData.ai ? "เปิดอ่านด้วย AI อยู่ ตรวจทุกช่องกับ PDF ก่อนบันทึก" : "ยังไม่ได้เปิดการอ่านด้วย AI (ให้ผู้ดูแลเปิด)"}</span></div></div>
   <div class="flt" id="sxflt">${SXFT.map(([k, t]) => `<button class="${sxFlt === k ? "on" : ""}" data-k="${k}">${t} <span data-n="${k}"></span></button>`).join("")}</div>
   <div class="sxbar"><label><input type="checkbox" id="sxall"> เลือกทั้งหมด</label><span></span><button class="btn sm" id="sxsave" disabled>บันทึกที่เลือก</button><button class="btn sm sec" id="sxdel" disabled>ลบที่เลือก</button></div>
   <div id="sxlist"></div></div>`;
+  if (mrow) { $("#sxdrop").before(mrow); const c = $("#sxmc"); if (c) c.remove(); }
+  if (!sxData.ai) $("#sxpick").disabled = true;
   $("#sxpick").onclick = () => $("#sxf").click(); $("#sxf").onchange = e => sxUpload([...e.target.files]);
   const d = $("#sxdrop");
   d.ondragover = e => { e.preventDefault(); d.classList.add("on"); }; d.ondragleave = () => d.classList.remove("on");
@@ -1340,6 +1358,7 @@ function sxPaintDocs() {
 }
 function sxBar() {
   const all = sxShown(), sel = sxData.items.filter(i => i._sel), c = $("#sxall"); if (!c) return;
+  sxHero();
   SXFT.forEach(([k]) => { const e = document.querySelector(`#sxflt [data-n="${k}"]`); if (e) e.textContent = sxData.items.filter(SXF[k]).length; });
   c.checked = sel.length > 0 && sel.length === all.length; c.indeterminate = sel.length > 0 && sel.length < all.length;
   const n = sel.filter(i => sxOpen(i) && sxReady(i)).length;
@@ -1445,14 +1464,14 @@ async function sxUpload(files) {
   const say = (id, t) => { const e = $(id); if (e) e.textContent = t; };
   if ($("#sxpick")) $("#sxpick").disabled = true;
   for (let i = 0; i < files.length; i++) {
-    sxProg = busyCard("AI กำลังอ่านไฟล์", `${esc(files[i].name)} · อย่าปิดหน้านี้`, i + 1, files.length); putHtml("#sxprog", sxProg);
+    sxQueue = files.length - i; sxHero(); sxProg = busyCard("AI กำลังอ่านไฟล์", `${esc(files[i].name)} · อย่าปิดหน้านี้`, i + 1, files.length); putHtml("#sxprog", sxProg);
     try {
       if (files[i].size > 10 * 1024 * 1024) throw new Error("ไฟล์ PDF เกิน 10 MB");
       const s = await txDataUrl(files[i]), j = await api("tx_s_upload", { month, mime: "application/pdf", b64: s.b64 });
       j.items.forEach(x => { got++; months.push(x.month); });
     } catch (e) { fails.push(files[i].name + ": " + e.message); }
   }
-  sxBusy = false;
+  sxBusy = false; sxQueue = 0;
   const by = {}; months.forEach(m => by[m] = (by[m] || 0) + 1);
   sxProg = sxResult(got, by, fails);   // ค้างไว้บนหน้าจนกว่าจะปิด ไม่ให้พลาดว่ารายการเข้าเดือนไหน
   const top = Object.keys(by).sort((a, b) => by[b] - by[a])[0]; if (top) sxMonth = top;

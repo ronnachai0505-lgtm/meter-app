@@ -321,3 +321,5 @@ img.th.ld{background:linear-gradient(100deg,var(--surface2) 30%,color-mix(in srg
 .upst .pbar.run{position:relative}.upst .pbar.run:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,var(--brand),transparent);opacity:.75;transform:translateX(-100%);animation:slide 1.4s linear infinite}
 @keyframes slide{to{transform:translateX(100%)}}
 .err .upst{color:var(--ink)}
+
+.more summary{cursor:pointer;padding:8px 2px;font-size:.88rem;color:var(--mute)}
