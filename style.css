@@ -327,3 +327,46 @@ input[type="date"],input[type="month"]{cursor:pointer}
 .sheet .pick span.pc{margin-left:auto;display:flex;flex-direction:row;align-items:center;gap:6px;flex:none}.pick .pc small{color:var(--mute);font-size:.75rem}
 .pick .pc i{font-style:normal;min-width:28px;padding:1px 8px;border-radius:99px;color:#fff;font-weight:700;font-size:.85rem;text-align:center;background:var(--bad)}.pick .pc i.g{background:var(--ok)}.pick .pc i.z{opacity:.35}
 #mp,#mn{width:44px;height:44px}.nmt{height:34px}
+
+/* ===== จอคอม (เมาส์): เมนูซ้าย หลายคอลัมน์ สัดส่วนตามจอ — มือถือไม่ถูกแตะ ===== */
+@media (min-width:960px) and (pointer:fine){
+html{font-size:clamp(13px,.55vw + 6.5px,18px)}body{font-size:1rem;line-height:1.45}
+#app:has(>.tabs){padding-left:11rem}
+.tabs{top:0;right:auto;width:11rem;flex-direction:column;justify-content:flex-start;gap:.25rem;padding:4.6rem .6rem 1rem;border-top:0;border-right:1px solid var(--hair)}
+.tabs button{flex:none;width:100%;max-width:none;flex-direction:row;gap:.6rem;padding:.6rem .8rem;font-size:.95rem}
+.tabs button.on{background:var(--surface2)}
+.tabs button.on:before{top:50%;left:0;margin:-.8rem 0 0;width:3px;height:1.6rem;border-radius:0 4px 4px 0}
+.tabs button.on .ic{transform:none}
+.tabs .bdg{position:static;margin-left:auto}
+.top{padding:.55rem 1.5rem}
+.where{max-width:81rem;margin-top:.6rem;padding:.45rem 1rem}
+.view{max-width:56rem;padding:.3rem 1.5rem 3rem}
+.view.wide{max-width:96rem}
+.view:has(~#barbox>*){padding-bottom:7rem}
+.bar{left:11rem;bottom:0;padding:.5rem 1rem}.bar>div{max-width:53rem}
+.sheet-bg{align-items:center}.sheet{border-radius:20px;max-height:88vh}
+/* เมนูหลัก 2 คอลัมน์ เมื่อเห็นมากกว่าหนึ่งแผนก */
+.view:has(>.mgroup~.mgroup){max-width:76rem;column-count:2;column-gap:1.2rem}
+.view:has(>.mgroup~.mgroup)>.hero{column-span:all}
+.mgroup{break-inside:avoid}
+/* หน้าตรวจไฟล์: การ์ดสถานะคู่กับช่องส่งไฟล์ รายการหลายคอลัมน์ */
+.view:has(>#list),.view:has(>#txbody),.view:has(>#sxbody),.view:has(>#txmc),.view:has(>#sxmc){max-width:84rem}
+.view:has(>#list),#txbody:has(>#txhero),.sxc:has(>#sxhero){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:1rem;align-content:start}
+.view:has(>#list)>*,#txbody:has(>#txhero)>*,.sxc:has(>#sxhero)>*{grid-column:1/-1;min-width:0}
+.view:has(>#list)>#hero,#txbody>#txhero,.sxc>#sxhero{grid-column:1;display:flex;flex-direction:column}
+.view>#hero>.hero,#txbody>#txhero>.hero,.sxc>#sxhero>.hero{flex:1}
+.view:has(>#list)>#hero+.card,#txbody>#txhero+.card,.sxc>#sxhero+.card{grid-column:2}
+#list,#txlist,#sxlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(32rem,100%),1fr));gap:.75rem;align-items:start}
+#list>*,#txlist>*,#sxlist>*{margin:0;min-width:0}
+/* ฟอร์มที่เปิดแก้ไขอยู่ กว้างเต็มแถว */
+#list>.empty,#txlist>.empty,#sxlist>.empty,#txlist>.txc,#sxlist>:has(>.sxd:not([hidden])){grid-column:1/-1}
+/* สรุปภาษี 2 คอลัมน์ */
+#sxmc~#sxbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;align-items:start}
+#sxmc~#sxbody>*{margin:0;min-width:0}
+#sxmc~#sxbody>.msg,#sxmc~#sxbody>.msg+.card,#sxmc~#sxbody>.card:first-child,#sxmc~#sxbody>.empty{grid-column:1/-1}
+.up{padding:1rem}
+.view>.card:has(>.urow2){display:grid;grid-template-columns:1fr 1fr;column-gap:1.2rem}
+}
+/* แท็บเล็ต และมือถือจอเล็ก */
+@media (min-width:700px) and (pointer:coarse){html{font-size:clamp(16px,1.1vw + 8px,18px)}body{font-size:1rem}.view{max-width:44rem}}
+@media (max-width:389px){html{font-size:clamp(14px,4.1vw,16px)}body{font-size:1rem}input,select,textarea{font-size:max(16px,1rem)}#mp,#mn{width:36px;min-width:36px}}
