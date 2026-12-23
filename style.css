@@ -324,3 +324,5 @@ img.th.ld{background:linear-gradient(100deg,var(--surface2) 30%,color-mix(in srg
 
 .more summary{cursor:pointer;padding:8px 2px;font-size:.88rem;color:var(--mute)}
 input[type="date"],input[type="month"]{cursor:pointer}
+.sheet .pick span.pc{margin-left:auto;display:flex;flex-direction:row;align-items:center;gap:6px;flex:none}.pick .pc small{color:var(--mute);font-size:.75rem}
+.pick .pc i{font-style:normal;min-width:28px;padding:1px 8px;border-radius:99px;color:#fff;font-weight:700;font-size:.85rem;text-align:center;background:var(--bad)}.pick .pc i.g{background:var(--ok)}.pick .pc i.z{opacity:.35}

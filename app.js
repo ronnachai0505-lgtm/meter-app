@@ -68,8 +68,7 @@ function api(action, body) {
 let prefetched = "";
 function prefetch() {
   if (!me || !hasTx() || prefetched === tok) return; prefetched = tok;
-  if (!txMonth) txMonth = today().slice(0, 7); if (!sxMonth) sxMonth = today().slice(0, 7);
-  txLoad(); sxLoad();
+  taxMonths(); txLoad(); sxLoad();
 }
 addEventListener("beforeunload", e => { if (uploading || txBusy || sxBusy) { e.preventDefault(); e.returnValue = ""; } });   // กันปิด/รีเฟรชระหว่างส่งไฟล์
 /* ช่องวันที่/เดือนทุกหน้า: กดตรงไหนของช่องก็เปิดปฏิทิน ไม่ต้องเล็งไอคอน */
@@ -185,10 +184,26 @@ function openPick(kind) {
   const list = menus(), go = t => { tab = t; render(); };
   if (list.length === 1) return go(list[0][kind]);
   const el = document.createElement("div"); el.id = "pickbg"; el.className = "sheet-bg";
-  el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><h3>${kind === "send" ? "ส่งรูป / ตรวจเอกสาร ของเมนูไหน" : "ดูสรุปของเมนูไหน"}</h3>${list.map(m => `<button class="pick g-${m.cls}${tab === m[kind] ? " on" : ""}" data-go2="${m[kind]}">${ic(kind === "send" ? "camera" : "sheet")}<span><small>${m.dept}</small><b>${m[kind + "Name"]}</b></span>${m[kind] === "send" && pendN() ? `<i class="pbadge">${pendN()}</i>` : ""}${ic("cr")}</button>`).join("")}<button class="btn sec" data-x2 style="margin-top:12px">ปิด</button></div>`;
+  el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><h3>${kind === "send" ? "ส่งรูป / ตรวจเอกสาร ของเมนูไหน" : "ดูสรุปของเมนูไหน"}</h3>${list.map(m => `<button class="pick g-${m.cls}${tab === m[kind] ? " on" : ""}" data-go2="${m[kind]}">${ic(kind === "send" ? "camera" : "sheet")}<span><small>${m.dept}</small><b>${m[kind + "Name"]}</b></span>${kind === "send" ? `<span class="pc" data-pc="${m.send}"></span>` : ""}${ic("cr")}</button>`).join("")}<button class="btn sec" data-x2 style="margin-top:12px">ปิด</button></div>`;
   el.onclick = e => { const b = e.target.closest("[data-go2]"); if (b) { el.remove(); return go(b.dataset.go2); } if (e.target === el || e.target.closest("[data-x2]")) el.remove(); };
   document.body.appendChild(el);
+  if (kind !== "send") return;
+  fillPick();
+  if (hasTx()) { taxMonths(); Promise.all([txLoad(), sxLoad()]).then(fillPick); }
 }
+/* เลขในป๊อปอัพ: แดง = รอยืนยัน, เขียว = พร้อมบันทึก (ภาษีนับตามเดือนที่เลือกล่าสุด) */
+function fillPick() {
+  const put = (k, list, check, ready, month) => {
+    const e = document.querySelector(`#pickbg [data-pc="${k}"]`); if (!e || !list) return;
+    const n = list.filter(check).length, g = list.filter(ready).length;
+    e.innerHTML = (month ? `<small>${monthName(month)}</small>` : "") + `<i class="r${n ? "" : " z"}" title="รอยืนยัน">${n}</i><i class="g${g ? "" : " z"}" title="พร้อมบันทึก">${g}</i>`;
+  };
+  put("send", items, FL.check, FL.ready);
+  put("tx", txData && txData.items, TXF.check, TXF.ready, txData && txData.month);
+  put("sx", sxData && sxData.items, SXF.check, SXF.ready, sxData && sxData.month);
+}
+/* จำเดือนภาษีที่เลือกล่าสุดไว้ข้ามการเปิดแอป */
+function taxMonths() { if (!txMonth) txMonth = ls.get("mtxm") || today().slice(0, 7); if (!sxMonth) sxMonth = ls.get("msxm") || today().slice(0, 7); }
 function render() {
   if (!tok || !me) return loginView("in");
   setBg(false);
@@ -889,7 +904,7 @@ let txTpl = null;
 function txReset() { sumCache = {}; sxProg = ""; txProg = ""; sxData = null; sxTpl = null; txData = null; txVendors = []; txTpl = null; txFlt = ""; }
 
 function txView(seg) {
-  txSeg = seg; if (!txMonth) txMonth = today().slice(0, 7);
+  txSeg = seg; taxMonths(); ls.set("mtxm", txMonth);
   $("#barbox").innerHTML = "";
   $("#body").innerHTML = `${isAcc() ? "" : `<div class="smode">${[["tx", "ใบกำกับ"], ["txsum", "สรุป"]].map(([k, l]) => `<button data-x="${k}" class="${tab === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
   <div class="card slim" id="txmc"><div class="drow mrow" style="margin:0 0 4px"><span>เดือนที่รายงาน</span><input class="in" type="month" id="txm" value="${txMonth}" style="height:44px"></div></div><div id="txbody"><div class="empty">กำลังโหลด…</div></div>`;
@@ -1289,7 +1304,7 @@ const sxNumOf = x => Number(String(x == null ? "" : x).replace(/,/g, "")) || 0;
 const sxVat = a => Math.round((sxNumOf(a) * 0.07 + 1e-9) * 100) / 100;
 const sxBaht = i => sxDom(i) ? sxRound(sxNumOf(i.amount) + sxVat(i.amount)) : sxRound((i.amount || 0) * (i.rate || 0));
 function sxView(seg) {
-  sxSeg = seg; if (!sxMonth) sxMonth = today().slice(0, 7);
+  sxSeg = seg; taxMonths(); ls.set("msxm", sxMonth);
   $("#barbox").innerHTML = "";
   $("#body").innerHTML = `${isAcc() ? "" : `<div class="smode">${[["sx", "เอกสาร"], ["sxsum", "สรุป"]].map(([k, l]) => `<button data-x="${k}" class="${tab === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
   <div class="card slim" id="sxmc"><div class="drow mrow" style="margin:0 0 4px"><span>เดือนที่รายงาน</span><input class="in" type="month" id="sxm" value="${sxMonth}" style="height:44px"></div></div><div id="sxbody"><div class="empty">กำลังโหลด…</div></div>`;
