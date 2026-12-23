@@ -57,7 +57,7 @@ const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
 let tt; const toast = (t, bad) => { const e = $("#toast"); e.textContent = t; e.className = "toast" + (bad ? " bad" : ""); e.hidden = false; clearTimeout(tt); tt = setTimeout(() => e.hidden = true, 3200); };
 
 /* คำขอ "อ่านอย่างเดียว" ที่เหมือนกันและยังไม่ตอบ ใช้คำตอบร่วมกัน (กันยิงซ้ำเมื่อโหลดล่วงหน้า); คำสั่งที่แก้ข้อมูลล้างคิวนี้ */
-const READS = ["summary", "tx_list", "tx_s_list", "users"], inflight = new Map();
+const READS = ["summary", "month", "last", "tx_list", "tx_s_list", "users"], inflight = new Map();
 function api(action, body) {
   if (!READS.includes(action)) { if (action !== "list" && action !== "init") inflight.clear(); return apiRaw(action, body); }
   const k = tok + action + JSON.stringify(body || {});
@@ -128,7 +128,7 @@ const isAcc = () => !!me && me.role !== "admin" && me.dept === "acc";   // แ�
 const DL = d => d === "acc" ? "บัญชี" : d === "all" ? "ทุกแผนก" : "ช่าง";
 const hasTx = () => !!me && (me.role === "admin" || me.dept === "all" || me.dept === "acc");
 const DOPT = sel => ["tech", "acc", "all"].map(d => `<option value="${d}"${d === sel ? " selected" : ""}>${DL(d)}</option>`).join("");
-function applyInit(j) { wk = j.worker || wk; me = { dept: j.dept || "tech", user: j.user, name: j.name, nameReq: j.nameReq || "", role: j.role, pend: j.pend || 0 }; last = j.last || {}; setItems(j.items || []); snap(); setTimeout(prefetch, 800); }
+function applyInit(j) { wk = j.worker || wk; me = { dept: j.dept || "tech", user: j.user, name: j.name, nameReq: j.nameReq || "", role: j.role, pend: j.pend || 0 }; last = j.last || {}; lastAt = Date.now(); setItems(j.items || []); snap(); setTimeout(prefetch, 800); }
 async function start() {
   let cached = null; try { cached = JSON.parse(ls.get("msnap") || "null"); } catch (e) {}
   if (cached && cached.me) { me = cached.me; last = cached.last || {}; items = cached.items.map(i => Object.assign(i, { date: nd(i.date) })); render(); schedule(); }
@@ -171,7 +171,7 @@ async function poll() {
   if (s2 !== sig) { sig = s2; const a = document.activeElement, typing = a && a.closest && a.closest("#list") && /INPUT|SELECT/.test(a.tagName); if (tab === "send" && !typing) paintItems(); else if (tab === "home") homeView(); badge(); }
 }
 /* ค่าครั้งก่อนอาจถูกหัวหน้าแก้หลังเปิดแอป: ดึงใหม่เป็นระยะ ไม่งั้นรายการที่ถูกแล้วจะยังบันทึกไม่ได้ */
-let lastAt = 0;
+var lastAt;
 async function refreshLast(force) {
   if (!me || isAcc() || (!force && Date.now() - lastAt < 30000)) return; lastAt = Date.now();
   try {
@@ -308,11 +308,13 @@ function sumView() {
 }
 async function monthView() {
   if (!monthSel) monthSel = today().slice(0, 7);
-  $("#sumhost").innerHTML = `<div class="card slim"><div class="drow" style="margin:0"><button class="x" id="mp">${ic("cl", "s")}</button><input class="in" type="month" id="ms" value="${monthSel}" style="height:44px;text-align:center"><button class="x" id="mn">${ic("cr", "s")}</button></div></div><div id="mbody"><div class="empty">กำลังโหลด…</div></div>`;
+  $("#sumhost").innerHTML = `<div class="card slim"><div class="drow" style="margin:0"><button class="x" id="mp" aria-label="เดือนก่อน">${ic("cl", "s")}</button><input class="in" type="month" id="ms" value="${monthSel}" style="height:44px;text-align:center"><button class="x" id="mn" aria-label="เดือนถัดไป">${ic("cr", "s")}</button></div></div><div id="mbody"><div class="empty">กำลังโหลด…</div></div>`;
+  const old = monthData && monthData.month === monthSel ? monthData : null;
   const go = m => { if (!m) return; if (Object.keys(mchg).length && !confirm("มีรายการแก้ไขที่ยังไม่บันทึก ทิ้งหรือไม่?")) { $("#ms").value = monthSel; return; } mchg = {}; medit = false; monthSel = m; monthData = null; monthView(); };
   $("#mp").onclick = () => go(shiftM(monthSel, -1)); $("#mn").onclick = () => go(shiftM(monthSel, 1)); $("#ms").onchange = e => go(e.target.value);
-  try { const j = await api("month", { month: monthSel }); if (tab !== "sum" || sumMode === "day" || j.month !== monthSel) return; monthData = j; paintMonth(); }
-  catch (e) { if (tab === "sum" && sumMode !== "day") $("#mbody").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; }
+  if (old) paintMonth();
+  try { const j = await api("month", { month: monthSel }); if (tab !== "sum" || sumMode === "day" || j.month !== monthSel) return; monthData = j; if (!old || (!medit && JSON.stringify(old) !== JSON.stringify(j))) paintMonth(); }
+  catch (e) { if (old) return toast(e.message, 1); if (tab === "sum" && sumMode !== "day") $("#mbody").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; }
 }
 function paintMonth() {
   const M = monthModel(monthData), td = today(), dept = sumMode === "dept", use = monthShow === "use", canE = (me.role === "admin" || me.role === "lead") && !dept && !use, nch = Object.keys(mchg).length;
@@ -585,7 +587,7 @@ function paintSum() {
   $("#cp").onclick = async () => { const tsv = ["ประเภทมิเตอร์\tชื่อมิเตอร์\tวันที่\tเลขมิเตอร์"].concat(j.rows.filter(r => r.cur).map(r => [r.type, r.name, dmy(j.date), r.cur.value].join("\t"))).join("\n"); try { await navigator.clipboard.writeText(tsv); toast("คัดลอกแล้ว " + n + " แถว"); } catch (e) { toast("คัดลอกไม่ได้", 1); } };
 }
 function sendView() {
-  refreshLast(true);
+  refreshLast();
   $("#body").innerHTML = `<div id="hero"></div>
   <div class="card"><div class="drow"><span>วันที่ในรูป</span><input class="in" type="date" id="dt" value="${viewDay}" style="height:44px"></div>
   <div class="up" id="drop">${ic("up", "big")}<b>ถ่ายรูป / เลือกรูปมิเตอร์</b><div class="hint">เลือกได้หลายรูปพร้อมกัน หรือลากมาวางที่นี่</div>
