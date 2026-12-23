@@ -1606,25 +1606,16 @@ function sxPaintSum() {
   const dbase = D.reduce((s, i) => s + sxNumOf(i.amount), 0), dvat = D.reduce((s, i) => s + sxVat(i.amount), 0);
   $("#sxbody").innerHTML = `${wait ? `<div class="msg warn">${ic("warn", "s")}<span>ยังมี ${wait} รายการรอตรวจ ยังไม่รวมในสรุปนี้</span></div>` : ""}
   ${S.some(i => sxOdd(i.currency, i.rate)) ? `<div class="msg warn">${ic("warn", "s")}<span>มีรายการอัตราแลกเปลี่ยนผิดสกุล: ${esc(S.filter(i => sxOdd(i.currency, i.rate)).map(i => i.invNo).join(", "))} แก้ก่อนส่งออก</span></div>` : ""}
+  ${S.some(i => !sxDom(i) && i.blDate && i.blDate.slice(0, 7) !== sxData.month) ? `<div class="msg warn">${ic("warn", "s")}<span>B/L หรือวันสถานะ 04 อยู่คนละเดือนกับงวดรายงาน: ${esc(S.filter(i => !sxDom(i) && i.blDate && i.blDate.slice(0, 7) !== sxData.month).map(i => i.invNo).join(", "))} ตรวจงวดภาษี</span></div>` : ""}
   <div class="card"><div class="drow"><span>จำนวนรายการ</span><b>${S.length}</b></div><div class="drow"><span>ยอดขาย 0% (บาท)</span><b>${txFmt(zero)}</b></div><div class="drow"><span>ยอดขาย 7% ในประเทศ (บาท)</span><b>${txFmt(dbase)}</b></div><div class="drow"><span>VAT 7% (บาท)</span><b>${txFmt(dvat)}</b></div><div class="drow" style="margin:0"><span>รวมทั้งหมด (บาท)</span><b>${txFmt(total)}</b></div>
   <button class="btn" id="sxx" style="margin-top:12px" ${S.length ? "" : "disabled"}>${ic("sheet", "s")}ส่งออก Excel ภาษีขาย</button><button class="btn sm sec" id="sxtpl" style="margin:10px auto 0">อัปเดตไฟล์ต้นแบบภาษีขาย</button><input type="file" id="sxtplf" accept=".xlsx" hidden><div class="err" id="sxxe" aria-live="polite">${sxData.tpl ? "" : "ยังไม่มีไฟล์ต้นแบบ: กดอัปเดตแล้วเลือกไฟล์รายงานภาษีขาย 1 ครั้ง"}</div></div>
   ${S.map((i, n) => `<div class="card" translate="no"><div style="display:flex;justify-content:space-between;gap:10px"><b>${n + 1}. ${esc(i.invNo)}</b><b>${txFmt(sxBaht(i))}</b></div><small style="color:var(--mute)">${dmy(i.cDate || i.invDate)} · ${esc(i.buyer)} · ${esc(i.currency)} ${txFmt(i.amount)}${sxDom(i) ? " + VAT 7% " : " × "}${esc(i.rate)}</small></div>`).join("")}`;
   $("#sxx").onclick = e => sxExport(S, e.currentTarget);
   $("#sxtpl").onclick = () => $("#sxtplf").click(); $("#sxtplf").onchange = e => e.target.files[0] && sxSetTemplate(e.target.files[0]);
 }
-/* เติมไฟล์ต้นแบบรายงานภาษีขาย: เปลี่ยนเฉพาะค่าในช่อง A4 แถวรายการ (แถว 9 ถึงก่อนแถวรวม) และผลของแถวรวม
-   ตำแหน่งแถว รูปแบบ สูตรรวม พื้นที่พิมพ์ คงตามต้นแบบทุกอย่าง · ข้อความเก่าที่ไม่ใช้แล้วถูกล้างออกจากไฟล์ */
-const sxDmy = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "-";
-function sxNote(x, month) {
-  if (sxDom(x)) { const ref = [x.ref, x.dnNo].filter(Boolean).join(" | "); return "ขายในประเทศ" + (ref ? ` (Ref: ${ref})` : ""); }
-  const to = x.buyerCc && x.destCc && x.buyerCc !== x.destCc ? x.buyerCc + "/" + x.destCc : x.destCc || x.buyerCc || "";
-  const inf = [x.mode === "rail" ? "By Train" : "", x.blNo ? "B/L: " + x.blNo : "", x.blDate ? "Status 04: " + sxDmy(x.blDate) : ""].filter(Boolean).join(", ");
-  const w = [("Export " + to).trim() + (inf ? " (" + inf + ")" : "")], ref = x.fob || x.amount;
-  if (x.declAmount && Math.abs(x.declAmount - ref) > 0.05) w.push(`***ตรวจสอบด่วน: ยอดใบขนฯ ${txFmt(x.declAmount)} ${x.declCurrency || x.currency} ไม่ตรงกับ Inv ${txFmt(ref)} ${x.currency}`);
-  if (x.declCurrency && x.declCurrency !== x.currency) w.push(`***ตรวจสอบสกุลเงิน: Inv ${x.currency} แต่ใบขนฯ ใช้ ${x.declCurrency}`);
-  if (x.blDate && x.blDate.slice(0, 7) !== month) w.push(`***งวดภาษี: B/L/Status 04 อยู่เดือน ${TXM_TH[+x.blDate.slice(5, 7) - 1]} ${x.blDate.slice(0, 4)} (${sxDmy(x.blDate)})`);
-  return w.join(" | ");
-}
+/* เติมไฟล์ต้นแบบรายงานภาษีขาย (แบบ "รายงานภาษีขาย 10.2026"): เปลี่ยนเฉพาะค่าในช่อง A4 แถวรายการ (แถว 9 ถึงก่อนแถวรวม) และแถวรวม
+   รูปแบบเดียวกับต้นแบบ: วันที่เป็นวันที่จริง ค่าเป็นตัวเลขไม่มีสูตร ช่องที่ไม่มีข้อมูลเว้นว่าง R = เลขอ้างอิงสั้น · ข้อความเก่าที่ไม่ใช้แล้วถูกล้างออกจากไฟล์ */
+const sxSerial = d => /^\d{4}-\d\d-\d\d$/.test(d || "") ? (Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 864e5 : "";
 async function sxFill(buf, rows, month) {
   const files = txZipRead(buf), get = n => files.find(f => f.name === n);
   const X = s => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -1637,7 +1628,8 @@ async function sxFill(buf, rows, month) {
   const xml = await txText(get(path));
   const a = xml.indexOf("<sheetData>") + 11, b = xml.indexOf("</sheetData>");
   const R = (xml.slice(a, b).match(/<row [^>]*?\/>|<row [^>]*?>[\s\S]*?<\/row>/g) || []).map(x => ({ n: +attr(x.slice(0, x.indexOf(">") + 1), "r"), x }));
-  const total = R.find(r => r.n > 9 && /<c r="Q\d+"[^>]*>\s*<f>SUM/i.test(r.x)), proto = R.find(r => r.n === 9);
+  const has = (x, col) => new RegExp('<c r="' + col + '\\d+"(?![^>]*/>)(?![^>]*t="(?:s|inlineStr|str)")[^>]*>\\s*<[fv]').test(x), filled = (x, col) => new RegExp('<c r="' + col + '\\d+"(?![^>]*/>)[^>]*>\\s*<').test(x);
+  const total = R.find(r => r.n > 9 && !filled(r.x, "F") && has(r.x, "L") && has(r.x, "Q")), proto = R.find(r => r.n === 9);
   if (!total || !proto) throw new Error("ไฟล์ต้นแบบไม่มีแถวยอดรวม");
   if (rows.length > total.n - 9) throw new Error(`รายการเกินช่องในต้นแบบ (${total.n - 9} แถว)`);
   const cellsOf = row => { const m = new Map(); (row.match(/<c [^>]*?\/>|<c [^>]*?>[\s\S]*?<\/c>/g) || []).forEach(c => m.set(attr(c.slice(0, c.indexOf(">") + 1), "r").replace(/\d+/, ""), c)); return m; };
@@ -1647,7 +1639,7 @@ async function sxFill(buf, rows, month) {
     : typeof v === "object" ? `<c r="${ref}"${s}><f>${v.f}</f><v>${v.v}</v></c>` : `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
   const rebuild = (row, cells) => row.slice(0, row.indexOf(">")).replace(/\/$/, "") + ">" + [...cells].sort((p, q) => p[0].length - q[0].length || p[0].localeCompare(q[0])).map(p => p[1]).join("") + "</row>";
   rows = [...rows.filter(x => !sxDom(x)), ...rows.filter(sxDom).sort((p, q) => p.invNo.localeCompare(q.invNo))];   // ต้นแบบ: ส่งออกก่อน ในประเทศต่อท้าย
-  const bahts = rows.map(x => sxDom(x) ? sxBaht(x) : Math.round((x.amount * x.rate + 1e-9) * 100) / 100);
+  const bahts = rows.map(sxBaht);   // ไม่ปัดรายแถว ตามต้นแบบ (ช่องแสดง 2 ตำแหน่ง) ยอดรวมจึงตรง
   // เลขผู้เสียภาษี/สำนักงานของผู้ซื้อในประเทศ: ถ้ารายการไม่มี ใช้จากแถวผู้ซื้อชื่อเดียวกันในไฟล์ต้นแบบ
   const sst = get("xl/sharedStrings.xml"), strs = sst ? ((await txText(sst)).match(/<si\/>|<si>[\s\S]*?<\/si>/g) || []) : [];
   const txt = c => { if (!c) return ""; const v = (c.match(/<v>([^<]*)<\/v>/) || [])[1]; const src = /t="s"/.test(c) ? strs[+v] || "" : c; return (src.match(/<t[^>]*>[^<]*<\/t>/g) || []).map(t => t.replace(/<[^>]+>/g, "").replace(/&#(x?)([0-9a-fA-F]+);/g, (m, h, n) => String.fromCodePoint(parseInt(n, h ? 16 : 10))).replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")).join("") || (/t="s"/.test(c) ? "" : v || ""); };
@@ -1658,30 +1650,26 @@ async function sxFill(buf, rows, month) {
   R.filter(r => r.n >= 9 && r.n < total.n).forEach(r => { const c = cellsOf(r.x); if (txt(c.get("K")) === "THB" && /\d{13}/.test(txt(c.get("H")))) known.set(key(txt(c.get("G"))), { H: txt(c.get("H")), I: txt(c.get("I")), J: txt(c.get("J")) }); });
   const domCells = x => {
     const hq = !x.branch || /^0+$/.test(x.branch), old = near(x.buyer);
-    return x.taxId ? { H: x.taxId, I: hq ? "X" : "-", J: hq ? "-" : x.branch } : old || { H: "-", I: "-", J: "-" };
+    return x.taxId ? { H: x.taxId, I: hq ? "x" : "", J: hq ? "" : x.branch } : old || { H: "", I: "x", J: "" };
   };
   const out = R.map(r => {
     if (r.n === 4) { const c = cellsOf(r.x); c.set("A", cell("A4", sOf(c.get("A")), `ประจำเดือน ${TXM_TH[m - 1]} ${y + 543} ${TXM_EN[m - 1]} ${y}`)); return rebuild(r.x, c); }
     if (r.n >= 9 && r.n < total.n) {
       const c = cellsOf(r.x), k = r.n - 9, x = rows[k], n = r.n;
-      const v = !x ? {} : { A: k + 1, B: sxDmy(x.blDate), C: sxDmy(x.cDate), D: x.declNo, E: sxDmy(x.invDate), F: x.invNo, G: x.buyer, H: "-", I: "-", J: "-", K: x.currency, L: x.amount, M: x.rate,
-        N: { f: `ROUND(L${n}*M${n},2)`, v: bahts[k] }, O: 0, P: 0, Q: { f: `N${n}+O${n}+P${n}`, v: bahts[k] }, R: sxNote(x, month) };
-      if (x && sxDom(x)) Object.assign(v, { B: "-", C: "-", D: "-", ...domCells(x), K: "THB", M: 1, N: 0, O: x.amount, P: { f: `ROUND(O${n}*0.07,2)`, v: sxVat(x.amount) } });
+      const v = !x ? {} : { A: k + 1, B: sxSerial(x.blDate), C: sxSerial(x.cDate), D: x.declNo, E: sxSerial(x.invDate), F: x.invNo, G: x.buyer, H: 0, I: "x", J: "", K: x.currency, L: x.amount, M: x.rate,
+        N: bahts[k], O: 0, P: 0, Q: bahts[k], R: x.ref || "" };
+      if (x && sxDom(x)) Object.assign(v, { B: "", C: "", D: "", ...domCells(x), K: "THB", M: 0, N: 0, O: x.amount, P: sxVat(x.amount), R: x.ref || x.dnNo || "" });
       for (const col of "ABCDEFGHIJKLMNOPQR") {
-        if (col === "A" && !x) continue;   // ลำดับที่พิมพ์ไว้ในต้นแบบคงเดิม
         const own = c.get(col), s = sOf(x ? base.get(col) : own);
         if (own || x) c.set(col, cell(col + n, s, v[col]));
       }
       return rebuild(r.x, c);
     }
     if (r.n === total.n) {
-      const c = cellsOf(r.x);
-      c.forEach((t, col) => {
-        const f = (t.match(/<f>SUM\(([A-Z]+)(\d+):\1(\d+)\)<\/f>/) || null); if (!f) return;
-        const part = rows.map((x, k) => ({ x, k })).filter(p => p.k + 9 >= +f[2] && p.k + 9 <= +f[3]);
-        const sum = part.reduce((s, p) => { const d = sxDom(p.x); return s + (f[1] === "L" ? p.x.amount : f[1] === "Q" ? bahts[p.k] : f[1] === "N" ? (d ? 0 : bahts[p.k]) : f[1] === "O" ? (d ? p.x.amount : 0) : f[1] === "P" ? (d ? sxVat(p.x.amount) : 0) : 0); }, 0);
-        c.set(col, cell(col + r.n, sOf(t), { f: `SUM(${f[1]}${f[2]}:${f[1]}${f[3]})`, v: sxRound(sum) }));
-      });
+      // ยอด L รวมเฉพาะเงินต่างประเทศ (ตามต้นแบบ) · N O P Q รวมทุกแถว
+      const c = cellsOf(r.x), add = f => sxRound(rows.reduce((s, x, k) => s + f(x, k), 0));
+      const sums = { L: add(x => sxDom(x) ? 0 : x.amount), N: add((x, k) => sxDom(x) ? 0 : bahts[k]), O: add(x => sxDom(x) ? x.amount : 0), P: add(x => sxDom(x) ? sxVat(x.amount) : 0), Q: add((x, k) => bahts[k]) };
+      for (const col in sums) c.set(col, cell(col + r.n, sOf(c.get(col)), sums[col]));
       return rebuild(r.x, c);
     }
     return r.x;
