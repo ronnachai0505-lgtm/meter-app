@@ -1416,7 +1416,16 @@ function sxOdd(cur, rate) {
 function sxWarn(it) {
   const f = sxFields(it), w = [], a = Number(String(f.amount).replace(/,/g, "")), m = /^A(\d{3})\d(\d\d)(\d\d)\d+$/.exec(f.declNo || "");
   const cur = String(f.currency || "").toUpperCase(), gap = f.blDate && f.cDate ? (Date.parse(f.blDate) - Date.parse(f.cDate)) / 864e5 : 0;
-  if (sxDom(f)) { if (it.note) w.push("มีโน้ตบนเอกสาร: " + it.note); if (f.taxId && !/^\d{13}$/.test(f.taxId)) w.push("เลขผู้เสียภาษีต้องมี 13 หลัก"); return w; }
+  const no = String(f.invNo || "").trim();
+  if (no && sxData.items.some(o => o.id !== it.id && String(sxFields(o).invNo || "").trim() === no)) w.push("เลขใบกำกับ " + no + " ซ้ำกับอีกรายการ");
+  if (sxDom(f)) {
+    const t = /^TQ(\d\d)(\d\d)\d{5}$/.exec(no), d = f.invDate || "";
+    if (/^TQ/.test(no) && !t) w.push("เลขใบกำกับไม่ครบหลัก (TQ ตามด้วยเลข 9 ตัว)");
+    if (t && d && (1957 + +t[1] !== +d.slice(0, 4) || t[2] !== d.slice(5, 7))) w.push("ปี/เดือนของวันที่ใบกำกับไม่ตรงกับเลขใบกำกับ");
+    if (!String(f.ref || "").trim()) w.push("ไม่มีเลขอ้างอิง");
+    if (it.note) w.push("มีโน้ตบนเอกสาร: " + it.note); if (f.taxId && !/^\d{13}$/.test(f.taxId)) w.push("เลขผู้เสียภาษีต้องมี 13 หลัก"); return w;
+  }
+  if (it.fob && a && Math.abs(it.fob - a) > 0.05) w.push("ยอด " + txFmt(a) + " ไม่ตรงกับยอด FOB บนใบกำกับ " + txFmt(it.fob));
   if (gap < -7 || gap > 45) w.push("วันที่ B/L ห่างจากวันที่ใบขนผิดปกติ ตรวจว่าไม่ได้สลับวันกับเดือน");
   if (sxOdd(cur, f.rate)) w.push(sxOdd(cur, f.rate));
   if (it.note) w.push("มีโน้ตบนเอกสาร: " + it.note);
@@ -1424,8 +1433,7 @@ function sxWarn(it) {
   if (m && f.cDate && (Number(m[1]) !== +f.cDate.slice(8) || m[3] !== f.cDate.slice(5, 7))) w.push("วันที่ใบขนไม่ตรงกับเลขใบขน");
   if (it.declStatus && it.declStatus !== "0409") w.push("สถานะใบขนเป็น " + it.declStatus + " ยังไม่ใช่ 0409");
   if (it.declCurrency && cur && it.declCurrency !== cur) w.push("สกุลเงินบนใบขน " + it.declCurrency + " ไม่ตรงกับใบกำกับ " + cur);
-  const ref = it.fob || a;
-  if (it.declAmount && ref && Math.abs(it.declAmount - ref) > 0.05) w.push("ยอดบนใบขน " + txFmt(it.declAmount) + " ไม่ตรงกับใบกำกับ " + txFmt(ref));
+  if (it.declAmount && a && Math.abs(it.declAmount - a) > 0.05) w.push("ยอดบนใบขน " + txFmt(it.declAmount) + " ไม่ตรงกับใบกำกับ " + txFmt(a));
   return w;
 }
 function sxReady(it) {
@@ -1604,7 +1612,9 @@ function sxPaintSum() {
   const S = sxData.items.filter(i => i.status === "saved").sort((a, b) => a.cDate.localeCompare(b.cDate) || a.invNo.localeCompare(b.invNo)), wait = sxData.items.length - S.length;
   const total = S.reduce((s, i) => s + sxBaht(i), 0), D = S.filter(sxDom), zero = total - D.reduce((s, i) => s + sxBaht(i), 0);
   const dbase = D.reduce((s, i) => s + sxNumOf(i.amount), 0), dvat = D.reduce((s, i) => s + sxVat(i.amount), 0);
-  $("#sxbody").innerHTML = `${wait ? `<div class="msg warn">${ic("warn", "s")}<span>ยังมี ${wait} รายการรอตรวจ ยังไม่รวมในสรุปนี้</span></div>` : ""}
+  const seq = {}; D.forEach(i => { const t = /^(TQ\d{4})(\d{5})$/.exec(i.invNo); if (t) (seq[t[1]] = seq[t[1]] || new Set()).add(+t[2]); });
+  const miss = Object.keys(seq).flatMap(p => Array.from({ length: Math.max(...seq[p]) }, (_, k) => k + 1).filter(n => !seq[p].has(n)).map(n => p + String(n).padStart(5, "0")));
+  $("#sxbody").innerHTML = `${miss.length ? `<div class="msg warn">${ic("warn", "s")}<span>เลขใบกำกับในประเทศขาด: ${esc(miss.join(", "))} ตรวจก่อนส่งออก</span></div>` : ""}${wait ? `<div class="msg warn">${ic("warn", "s")}<span>ยังมี ${wait} รายการรอตรวจ ยังไม่รวมในสรุปนี้</span></div>` : ""}
   ${S.some(i => sxOdd(i.currency, i.rate)) ? `<div class="msg warn">${ic("warn", "s")}<span>มีรายการอัตราแลกเปลี่ยนผิดสกุล: ${esc(S.filter(i => sxOdd(i.currency, i.rate)).map(i => i.invNo).join(", "))} แก้ก่อนส่งออก</span></div>` : ""}
   <div class="card"><div class="drow"><span>จำนวนรายการ</span><b>${S.length}</b></div><div class="drow"><span>ยอดขาย 0% (บาท)</span><b>${txFmt(zero)}</b></div><div class="drow"><span>ยอดขาย 7% ในประเทศ (บาท)</span><b>${txFmt(dbase)}</b></div><div class="drow"><span>VAT 7% (บาท)</span><b>${txFmt(dvat)}</b></div><div class="drow" style="margin:0"><span>รวมทั้งหมด (บาท)</span><b>${txFmt(total)}</b></div>
   <button class="btn" id="sxx" style="margin-top:12px" ${S.length ? "" : "disabled"}>${ic("sheet", "s")}ส่งออก Excel ภาษีขาย</button><button class="btn sm sec" id="sxtpl" style="margin:10px auto 0">อัปเดตไฟล์ต้นแบบภาษีขาย</button><input type="file" id="sxtplf" accept=".xlsx" hidden><div class="err" id="sxxe" aria-live="polite">${sxData.tpl ? "" : "ยังไม่มีไฟล์ต้นแบบ: กดอัปเดตแล้วเลือกไฟล์รายงานภาษีขาย 1 ครั้ง"}</div></div>
