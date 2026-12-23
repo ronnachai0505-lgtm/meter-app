@@ -871,7 +871,7 @@ const txFmt = n => n == null || n === "" || isNaN(n) ? "–" : Number(n).toLocal
 const txN = v => { const s = String(v == null ? "" : v).replace(/[,\s]/g, ""); return /^-?\d+(\.\d+)?$/.test(s) ? Math.round(Number(s) * 100) / 100 : null; };
 const txSorted = () => (txData ? txData.items.slice() : []).sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || a.sent.localeCompare(b.sent));
 let txTpl = null;
-function txReset() { sumCache = {}; sxData = null; sxTpl = null; txData = null; txVendors = []; txTpl = null; txFlt = ""; }
+function txReset() { sumCache = {}; sxProg = ""; txProg = ""; sxData = null; sxTpl = null; txData = null; txVendors = []; txTpl = null; txFlt = ""; }
 
 function txView(seg) {
   txSeg = seg; if (!txMonth) txMonth = today().slice(0, 7);
@@ -1452,13 +1452,22 @@ async function sxUpload(files) {
       j.items.forEach(x => { got++; months.push(x.month); });
     } catch (e) { fails.push(files[i].name + ": " + e.message); }
   }
-  sxBusy = false; sxProg = ""; putHtml("#sxprog", ""); if (tab !== "sx") return;
-  const other = [...new Set(months.filter(m => m !== month))];
-  if (got && !months.includes(month)) sxMonth = other[0];
+  sxBusy = false;
+  const by = {}; months.forEach(m => by[m] = (by[m] || 0) + 1);
+  sxProg = sxResult(got, by, fails);   // ค้างไว้บนหน้าจนกว่าจะปิด ไม่ให้พลาดว่ารายการเข้าเดือนไหน
+  const top = Object.keys(by).sort((a, b) => by[b] - by[a])[0]; if (top) sxMonth = top;
+  if (tab !== "sx") return toast(`อ่านได้ ${got} รายการ`);
   sxData = null; sxView("doc");
-  toast(`อ่านได้ ${got} รายการ${other.length ? " · บางรายการเข้าเดือน " + other.map(m => m.slice(5) + "/" + m.slice(0, 4)).join(", ") : ""}`);
-  if (fails.length) setTimeout(() => toast(fails.join(" · "), 1), 2500);
 }
+function sxResult(got, by, fails) {
+  const rows = Object.keys(by).sort().map(m => `<div class="drow" style="margin:8px 0 0"><span>เดือน <b>${m.slice(5)}/${m.slice(0, 4)}</b> · ${by[m]} รายการ</span><button class="btn sm sec" data-sxgo="${m}" style="margin:0">เปิดดู</button></div>`).join("");
+  return `<div class="upst ${got ? "ok" : "bad"}"><div class="ust-h"><div><b>อ่านได้ <span class="bn">${got}</span> รายการ</b><small>แยกเข้าเดือนตามวันที่ในเอกสาร</small></div></div>${rows}${fails.length ? `<div class="ust-e"><b>อ่านไม่สำเร็จ ${fails.length} ไฟล์</b>${fails.map(f => `<small>${esc(f)}</small>`).join("<br>")}</div>` : ""}<button class="btn sm sec" data-sxclose="1" style="margin:12px 0 0">ปิดข้อความนี้</button></div>`;
+}
+addEventListener("click", e => {
+  const g = e.target.closest && e.target.closest("[data-sxgo]");
+  if (g) { sxMonth = g.dataset.sxgo; sxData = null; sxView("doc"); }
+  else if (e.target.closest && e.target.closest("[data-sxclose]")) { sxProg = ""; putHtml("#sxprog", ""); }
+});
 function sxPaintSum() {
   const S = sxData.items.filter(i => i.status === "saved").sort((a, b) => a.cDate.localeCompare(b.cDate) || a.invNo.localeCompare(b.invNo)), wait = sxData.items.length - S.length;
   const total = S.reduce((s, i) => s + sxBaht(i), 0);
