@@ -1400,9 +1400,14 @@ async function sxLoad() {
   try {
     const j = await api("tx_s_list", { month: m });
     const old = {}; if (sxData && sxData.month === m) sxData.items.forEach(i => old[i.id] = i);
-    const same = sxData && sxData.month === m && sxData.items.length === j.items.length && j.items.every(i => old[i.id] && old[i.id].status === i.status);
+    /* เทียบทุกค่าจากเซิร์ฟเวอร์ ไม่ใช่แค่สถานะ: เครื่องอื่นแก้ยอด/วันที่ของรายการที่บันทึกแล้ว จอนี้ต้องเปลี่ยนตาม */
+    const eq = i => { const o = old[i.id]; return !!o && Object.keys(i).every(k => o[k] === i[k]); };
+    const listed = sxData && sxData.month === m && sxData.items.length === j.items.length && j.items.every(i => old[i.id] && old[i.id].status === i.status);
+    const same = listed && sxData.ai === j.ai && sxData.tpl === j.tpl && j.items.every(eq);
+    j.items.forEach(i => { const o = old[i.id]; if (o && !eq(i) && !o._edit && i.status === "saved") { o._f = null; o._ack = false; } });
     sxData = { month: m, ai: j.ai, tpl: j.tpl, items: j.items.map(i => Object.assign(i, old[i.id] ? { _f: old[i.id]._f, _edit: old[i.id]._edit, _ack: old[i.id]._ack, _url: old[i.id]._url, _sel: old[i.id]._sel, _open: old[i.id]._open } : {})).map(i => keepRef(old[i.id], i)) };
-    if (m === sxMonth && !same) sxPaint();
+    const a = document.activeElement, typing = sxSeg !== "sum" && a && a.closest && a.closest("#sxlist") && /INPUT|SELECT/.test(a.tagName) && a.type !== "checkbox";
+    if (m === sxMonth && !same && !(listed && typing)) sxPaint();
   } catch (e) { if (m === sxMonth && $("#sxbody") && !(sxData && sxData.month === m)) $("#sxbody").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; }
 }
 function sxPaint() { if ((tab !== "sx" && tab !== "sxsum") || !$("#sxbody")) return; if (sxSeg === "sum") sxPaintSum(); else sxPaintDocs(); }
@@ -1417,7 +1422,7 @@ function sxWarn(it) {
   const f = sxFields(it), w = [], a = Number(String(f.amount).replace(/,/g, "")), m = /^A(\d{3})\d(\d\d)(\d\d)\d+$/.exec(f.declNo || "");
   const cur = String(f.currency || "").toUpperCase(), gap = f.blDate && f.cDate ? (Date.parse(f.blDate) - Date.parse(f.cDate)) / 864e5 : 0;
   const no = String(f.invNo || "").trim();
-  if (no && sxData.items.some(o => o.id !== it.id && String(sxFields(o).invNo || "").trim() === no)) w.push("เลขใบกำกับ " + no + " ซ้ำกับอีกรายการ");
+  if (no && sxData.items.some(o => o.id !== it.id && String((sxOpen(o) ? sxFields(o) : o).invNo || "").trim() === no)) w.push("เลขใบกำกับ " + no + " ซ้ำกับอีกรายการ");
   if (sxDom(f)) {
     const t = /^TQ(\d\d)(\d\d)\d{5}$/.exec(no), d = f.invDate || "";
     if (/^TQ/.test(no) && !t) w.push("เลขใบกำกับไม่ครบหลัก (TQ ตามด้วยเลข 9 ตัว)");
@@ -1440,6 +1445,12 @@ function sxReady(it) {
   const f = sxFields(it);
   if (sxDom(f)) return !!(f.invDate && f.invNo && f.buyer && sxNumOf(f.amount) > 0 && (!sxWarn(it).length || it._ack));
   return !!(f.blDate && f.cDate && f.invDate && f.declNo && f.invNo && f.buyer && /^[A-Za-z]{3}$/.test(f.currency) && f.currency.toUpperCase() !== "THB" && Number(String(f.amount).replace(/,/g, "")) > 0 && Number(f.rate) > 0 && (!sxWarn(it).length || it._ack));
+}
+/* ช่องที่ยังว่าง: บอกตรง ๆ ว่าทำไมปุ่มบันทึกยังกดไม่ได้ */
+function sxMissing(it) {
+  const f = sxFields(it), dom = sxDom(f), need = [["invNo", "เลขที่ใบกำกับ"], ["invDate", "วันที่ใบกำกับ"], ["buyer", "ผู้ซื้อ"]].concat(dom ? [] : [["declNo", "เลขใบขน"], ["cDate", "วันที่ใบขน"], ["blDate", "วันที่ออก B/L (ดูท้ายใบ)"], ["currency", "สกุลเงิน"]]);
+  const w = need.filter(([k]) => !f[k]).map(x => x[1]); if (!(sxNumOf(f.amount) > 0)) w.push("ยอดเงิน"); if (!dom && !(Number(f.rate) > 0)) w.push("อัตราแลกเปลี่ยน");
+  return w;
 }
 /* โครงหน้าเดียวกับตรวจเอกสารภาษีซื้อ: การ์ดอัปโหลด → ปุ่มกรอง → รายการ */
 const SXF = { check: i => sxOpen(i) && !sxReady(i), ready: i => sxOpen(i) && sxReady(i), saved: i => !sxOpen(i), all: () => true };
@@ -1522,11 +1533,11 @@ function sxCard(it) {
   };
   const refresh = () => {
     head(); if (!open) return;
-    const v = sxFields(it), w = sxWarn(it);
+    const v = sxFields(it), w = sxWarn(it), ms = sxMissing(it);
     if (q("[data-rd]")) q("[data-rd]").textContent = v.rateDate && Number(v.rate) > 0 ? "อัตราประกาศวันที่ " + dmy(v.rateDate) : "";
-    q("[data-w]").innerHTML = w.length ? `<div class="msg warn">${ic("warn", "s")}<span>${w.map(esc).join("<br>")}</span></div><label class="sxack"><input type="checkbox" data-ack ${it._ack ? "checked" : ""}> ตรวจกับเอกสารแล้ว ยืนยันค่าตามนี้</label>` : "";
+    q("[data-w]").innerHTML = (ms.length ? `<div class="msg warn">${ic("warn", "s")}<span>ยังไม่ได้กรอก: ${ms.join(", ")}</span></div>` : "") + (w.length ? `<div class="msg warn">${ic("warn", "s")}<span>${w.map(esc).join("<br>")}</span></div><label class="sxack"><input type="checkbox" data-ack ${it._ack ? "checked" : ""}> ตรวจกับเอกสารแล้ว ยืนยันค่าตามนี้</label>` : "");
     q('[data-a="save"]').disabled = !sxReady(it);
-    sxBar();
+    if (el.isConnected) sxBar();   // ตอนสร้างรายการ เรียกครั้งเดียวหลังครบทุกใบ (sxPaintDocs)
   };
   const getRate = async () => {
     const v = sxFields(it), cur = String(v.currency).toUpperCase(), date = v.invDate;
@@ -1567,7 +1578,7 @@ function sxCard(it) {
       toast("บันทึกแล้ว"); sxPaint();
     } catch (x) { q("[data-err]") ? q("[data-err]").textContent = x.message : toast(x.message, 1); b.disabled = false; }
   };
-  $("#sxlist").appendChild(el); refresh();
+  refresh(); $("#sxlist").appendChild(el);
   if (open && !sxFields(it).rate) getRate();
 }
 async function sxOpenPdf(it, btn) {

@@ -23,7 +23,7 @@ label.f{display:block;font-size:.85rem;font-weight:600;color:var(--mute);margin:
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:52px;border-radius:16px;background:var(--brand);color:#fff;font-weight:700;box-shadow:0 6px 16px color-mix(in srgb,var(--brand) 40%,transparent)}
 .btn.sec{background:var(--surface2);color:var(--ink);box-shadow:none}.btn.sm{height:40px;width:auto;padding:0 16px;border-radius:12px;font-size:.9rem;box-shadow:none}.btn.ok{background:var(--ok)}
 .link{display:block;margin:16px auto 0;color:var(--brandDeep);font-weight:600}
-.err{color:var(--bad);min-height:1.3em;font-size:.9rem;margin:10px 2px 0}.err.good{color:var(--ok)}
+.err{color:var(--bad);min-height:1.3em;font-size:.9rem;margin:10px 2px 0}.err.good{color:var(--ok)}.sxr .err:empty,.txc .err:empty{min-height:0;margin:0}
 .top{position:sticky;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 18px 10px;backdrop-filter:blur(14px);background:color-mix(in srgb,var(--bg) 78%,transparent)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.05rem}.brand .logo{width:34px;height:34px;border-radius:11px}.brand .logo .ic{width:20px;height:20px}
 .iconbtn{display:flex;align-items:center;gap:6px;height:40px;padding:0 12px;border-radius:99px;background:var(--surface);box-shadow:var(--sh);font-size:.9rem}
