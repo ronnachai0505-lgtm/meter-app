@@ -759,7 +759,7 @@ function paintItems() {
   const L = $("#list"); if (!L) return;
   if (!window.__fltSet) { window.__fltSet = 1; if (!items.some(FL.check) && items.some(FL.ready)) flt = "ready"; }
   const mi = it => { const k = sumRank(it.status === "saved" && it.saved ? it.saved.meter : guess(it)); return k === undefined ? (flt === "check" ? -1 : 9999) : k; };   // เรียงตามลำดับมิเตอร์ในแบบฟอร์ม; ยังไม่รู้มิเตอร์ → ขึ้นบนในแท็บรอยืนยัน (ให้เห็นก่อน) ไม่งั้นไว้ท้าย
-  const list = vis().filter(FL[flt]).sort((a, b) => (mi(a) - mi(b)) || String(a.sent || "").localeCompare(String(b.sent || "")) || (a.id > b.id ? 1 : -1));
+  const list = vis().filter(i => FL[flt](i) || (lbEl && lbIds.includes(i.id))).sort((a, b) => (mi(a) - mi(b)) || String(a.sent || "").localeCompare(String(b.sent || "")) || (a.id > b.id ? 1 : -1));
   evMemo = new Map();
   paintFlt();
   const oth = items.filter(i => i.date !== viewDay && i.status !== "saved").length;
@@ -769,7 +769,7 @@ function paintItems() {
   const reading = rd.length ? busyCard(`AI กำลังอ่านรูป ${rd.length} รูป`, "ผลจะขึ้นในรายการเอง ไม่ต้องส่งซ้ำ", 0, 0, Math.min(...rd.map(i => sentMs(i.sent) || Date.now()))) : "";
   L.innerHTML = reading + dtool + (list.length ? list.map(card).join("") : '<div class="empty">ไม่มีรายการของวันที่ ' + dmy(viewDay) + '</div>') + (oth ? `<div class="hint" style="text-align:center;margin:10px 0">มีรายการค้างของวันอื่น ${oth} รูป (เปลี่ยนวันที่ด้านบนเพื่อดู)</div>` : "");
   list.forEach(wire); paintHero(); paintBar(); wireDel(dl);
-  evMemo = null;
+  evMemo = null; lbSync();
 }
 let deleting = false, updDel = null;
 /* ลบหลายรูป: แท็บรอยืนยันใช้ช่องติ๊กของการลบ (dsel); แท็บพร้อมบันทึกใช้ช่องติ๊กเดียวกับการบันทึก (sel) → ติ๊กแล้วเลือกได้ว่าจะบันทึกหรือลบ */
@@ -842,32 +842,70 @@ async function saveAll() {
   } catch (e) { toast(e.message, 1); }
   saving = false; paintItems();
 }
-/* ดูรูปเต็มจอ: ปิดได้ด้วยปุ่ม X, แตะพื้นหลัง, ปุ่มย้อนกลับของมือถือ หรือ Esc */
-let lbEl = null;
-function closeLb(fromPop) { if (!lbEl) return; lbEl.remove(); lbEl = null; document.body.classList.remove("lbo"); if (!fromPop && history.state && history.state.lb) history.back(); }
-const fullImg = {};
+/* ดูรูปเต็มจอ: ปิดได้ด้วยปุ่ม X, แตะพื้นหลัง, ปุ่มย้อนกลับของมือถือ หรือ Esc
+   เลื่อนไปรายการก่อนหน้า/ถัดไปได้โดยไม่ต้องปิด (ปุ่ม, ลูกศรซ้ายขวา, Enter ในช่องเลข, ปัดรูป) ตามลำดับรายการที่เห็นตอนเปิด */
+let lbEl = null, lbId = "", lbIds = [], lbMoved = false;
+function closeLb(fromPop) {
+  if (!lbEl) return; const id = lbId, moved = lbMoved;
+  lbEl.remove(); lbEl = null; lbId = ""; lbIds = []; lbMoved = false; document.body.classList.remove("lbo");
+  if (!fromPop && history.state && history.state.lb) history.back();
+  paintItems();   // ระหว่างเปิดดู การ์ดที่ย้ายแท็บแล้วถูกค้างไว้ จัดรายการใหม่ตอนปิด
+  if (moved) setTimeout(() => { const c = document.querySelector(`.card[data-id="${id}"]`); if (c && !lbEl) c.scrollIntoView({ block: "center" }); }, 80);
+}
+const fullImg = {}, fullReq = {};
 const redoFns = {};
+function loadFull(id) { if (fullImg[id]) return Promise.resolve(fullImg[id]); return fullReq[id] || (fullReq[id] = api("img", { id, full: 1 }).then(j => fullImg[id] = `data:${j.mime};base64,${j.b64}`).finally(() => { delete fullReq[id]; })); }
 function edCtx(id) { const c = document.querySelector(`.card[data-id="${id}"]`); return c && c.querySelector(".v") ? { c, v: c.querySelector(".v"), m: c.querySelector(".m"), ca: c.querySelector(".ca") } : null; }
-function openLb(src, id, edit) {
-  if (!src || lbEl) return;
+function lbStep(n) {   // ข้ามรูปที่ถูกลบไปแล้วระหว่างดู
+  let k = lbIds.indexOf(lbId) + n; while (lbIds[k] && !items.some(i => i.id === lbIds[k])) k += n;
+  return lbIds[k] || "";
+}
+function lbGo(n) { const id = lbEl && lbStep(n); if (id) { lbMoved = true; lbShow(id); } }
+function lbShow(id) {
+  lbId = id;
+  const im = lbEl.querySelector("img"), box = lbEl.querySelector(".lbi"), have = fullImg[id] || img[id];
+  im.style.visibility = have ? "" : "hidden"; if (have) im.src = have; box.classList.toggle("ld", !have); box.scrollTop = box.scrollLeft = 0;
+  if (!fullImg[id]) loadFull(id).then(u => { if (lbEl && lbId === id) { im.src = u; im.style.visibility = ""; box.classList.remove("ld"); } }).catch(() => { if (lbEl && lbId === id) { box.classList.remove("ld"); if (!have) toast("เปิดรูปไม่ได้", 1); } });
+  const nx = lbStep(1); if (nx) loadFull(nx).catch(() => {});   // โหลดรูปถัดไปรอไว้
+  lbSync(true);
+}
+function lbSync(force) {   // ช่องในแถบล่างผูกกับช่องในการ์ด (เหตุการณ์เดียวกัน ตรวจเงื่อนไขชุดเดียวกัน)
+  if (!lbEl) return; const it = items.find(i => i.id === lbId), q = s => lbEl.querySelector(s), x = edCtx(lbId);
+  const live = lbIds.filter(i => items.some(z => z.id === i));
+  q(".lbn").hidden = live.length < 2; q(".lbc").textContent = `${live.indexOf(lbId) + 1} / ${live.length}`;
+  q(".lbp").disabled = !lbStep(-1); q(".lbf").disabled = !lbStep(1);
+  const pm = q(".m2"), pv = q(".v2"), pg = q(".lbm"), st = q(".lbst"), ck = q(".lbk"), rdy = !!(it && x && isReady(it));
+  pm.hidden = pv.hidden = !x; ck.hidden = !rdy; ck.querySelector("input").checked = !!(rdy && it.sel);
+  st.hidden = rdy; st.textContent = !it ? "" : it.status === "done" ? "รอยืนยัน" : (SN[it.status] || it.status); st.className = "lbst st " + (it && it.status === "done" ? "chk" : it ? it.status : "");
+  if (x) { if (pm.innerHTML !== x.m.innerHTML) pm.innerHTML = x.m.innerHTML; pm.value = x.m.value; if (force || document.activeElement !== pv) pv.value = x.v.value; if (pg.innerHTML !== x.ca.innerHTML) pg.innerHTML = x.ca.innerHTML; if (force) pg.scrollTop = 0; return; }
+  const sv = it && it.status === "saved" && it.saved;
+  pg.innerHTML = !it ? '<div class="msg warn">รูปนี้ถูกลบแล้ว</div>' : sv ? `<div class="msg ok">${ic("check", "s")}<span>${esc(sv.meter)} · ${esc(sv.value != null ? sv.value : "")}</span></div>` : it.status === "error" ? `<div class="msg bad">${esc((it.result || {}).error || "")}</div>` : it.status === "done" ? `<div class="msg warn">รอ ${esc(it.user)} หรือหัวหน้า/ผู้ดูแลตรวจและบันทึก</div>` : "";
+}
+function openLb(id) {
+  if (!id || lbEl) return;
+  lbIds = [...document.querySelectorAll("#list .card[data-id]")].map(c => c.dataset.id);
   lbEl = document.createElement("div"); lbEl.id = "lb";
-  lbEl.innerHTML = `<button class="lbx" aria-label="ปิด">${ic("x")}</button><div class="lbi"><img src="${fullImg[id] || src}" alt=""></div>` + (edit ? `<div class="lbe"><div class="lbm"></div><div class="lbr"><select class="in m2"></select><input class="in v2" inputmode="decimal" placeholder="เลขมิเตอร์"><button class="lbd">เสร็จ</button></div></div>` : "");
-  if (id && !fullImg[id]) api("img", { id, full: 1 }).then(j => { fullImg[id] = `data:${j.mime};base64,${j.b64}`; const e = lbEl && lbEl.querySelector("img"); if (e) e.src = fullImg[id]; }).catch(() => {});
-  lbEl.onclick = e => { if (!e.target.closest("img") && !e.target.closest(".lbe")) closeLb(); };
+  lbEl.innerHTML = `<button class="lbx" aria-label="ปิด">${ic("x")}</button><div class="lbi"><img alt=""></div><div class="lbe"><div class="lbn"><button class="lbp">${ic("cl")}<span>ก่อนหน้า</span></button><div class="lbc"></div><button class="lbf"><span>ถัดไป</span>${ic("cr")}</button></div><div class="lbr"><select class="in m2"></select><input class="in v2" inputmode="decimal" enterkeyhint="next" placeholder="เลขมิเตอร์"><span class="lbst st"></span><label class="lbk"><input type="checkbox"><span>เลือกบันทึก</span></label><button class="lbd">เสร็จ</button></div><div class="lbm"></div></div>`;
   document.body.appendChild(lbEl); document.body.classList.add("lbo");
   try { history.pushState({ lb: 1 }, ""); } catch (e) {}
-  if (edit) {   // แก้เลขได้ระหว่างดูรูป: ช่องในแถบล่างผูกกับช่องในการ์ด (เหตุการณ์เดียวกัน ตรวจเงื่อนไขชุดเดียวกัน)
-    const pm = lbEl.querySelector(".m2"), pv = lbEl.querySelector(".v2"), pg = lbEl.querySelector(".lbm");
-    const sync = () => { const x = edCtx(id); if (!x) return; if (pm.innerHTML !== x.m.innerHTML) pm.innerHTML = x.m.innerHTML; pm.value = x.m.value; if (document.activeElement !== pv) pv.value = x.v.value; pg.innerHTML = x.ca.innerHTML; };
-    sync();
-    pv.oninput = () => { const x = edCtx(id); if (!x) return; x.v.value = pv.value; x.v.dispatchEvent(new Event("input")); sync(); };
-    pm.onchange = () => { const x = edCtx(id); if (!x) return; x.m.value = pm.value; x.m.dispatchEvent(new Event("change")); sync(); };
-    pg.onclick = e => { const b = e.target.closest(".fixb"); if (!b) return; const x = edCtx(id); if (!x) return; const i = [...pg.querySelectorAll(".fixb")].indexOf(b), t = x.ca.querySelectorAll(".fixb")[i]; if (t) t.click(); sync(); };
-    lbEl.querySelector(".lbd").onclick = () => closeLb();
-  }
+  const q = s => lbEl.querySelector(s), pm = q(".m2"), pv = q(".v2"), pg = q(".lbm"), box = q(".lbi");
+  lbEl.onclick = e => { if (!e.target.closest("img") && !e.target.closest(".lbe")) closeLb(); };
+  q(".lbp").onclick = () => lbGo(-1); q(".lbf").onclick = () => lbGo(1); q(".lbd").onclick = () => closeLb();
+  pv.oninput = () => { const x = edCtx(lbId); if (!x) return; x.v.value = pv.value; x.v.dispatchEvent(new Event("input")); lbSync(); };
+  pv.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); lbGo(1); } };
+  pm.onchange = () => { const x = edCtx(lbId); if (!x) return; x.m.value = pm.value; x.m.dispatchEvent(new Event("change")); lbSync(); };
+  pg.onclick = e => { const b = e.target.closest(".fixb"); if (!b) return; const x = edCtx(lbId); if (!x) return; const i = [...pg.querySelectorAll(".fixb")].indexOf(b), t = x.ca.querySelectorAll(".fixb")[i]; if (t) t.click(); lbSync(); };
+  q(".lbk input").onchange = e => { const it = items.find(i => i.id === lbId); if (!it) return; it.sel = e.target.checked; const x = edCtx(lbId), s = x && x.c.querySelector(".sel"); if (s) s.checked = it.sel; paintBar(); };
+  let tx = null, ty = 0;   // ปัดซ้าย/ขวาเมื่อไม่ได้ซูม; เว้นขอบจอไว้ให้ท่าย้อนกลับของมือถือ
+  box.addEventListener("touchstart", e => { const t = e.touches[0]; tx = e.touches.length === 1 && t.clientX > 30 && t.clientX < innerWidth - 30 && !(window.visualViewport && visualViewport.scale > 1.05) ? t.clientX : null; ty = t.clientY; }, { passive: true });
+  box.addEventListener("touchend", e => { if (tx == null || e.touches.length) return; const t = e.changedTouches[0], dx = t.clientX - tx; tx = null; if (Math.abs(dx) > 60 && Math.abs(t.clientY - ty) < 50) lbGo(dx < 0 ? 1 : -1); }, { passive: true });
+  lbShow(id);
 }
 window.addEventListener("popstate", () => closeLb(true));
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeLb(); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") return closeLb();
+  if (lbEl && (e.key === "ArrowRight" || e.key === "ArrowLeft") && !/^(INPUT|SELECT)$/.test((document.activeElement || {}).tagName)) lbGo(e.key === "ArrowRight" ? 1 : -1);
+});
 /* ภาพย่อ: เก็บในเครื่อง (localStorage) ครั้งต่อไปไม่ต้องโหลดใหม่ */
 let thumbSave = 0; const thumbIds = [];
 try { const o = JSON.parse(ls.get("mthumb") || "{}"); Object.keys(o).forEach(k => { img[k] = o[k]; thumbIds.push(k); }); } catch (e) {}
@@ -890,7 +928,7 @@ function wire(it) {
   const c = document.querySelector(`.card[data-id="${it.id}"]`); if (!c) return;
   const im = c.querySelector("img.th");
   if (!img[it.id]) lazyImg(it.id, im);
-  im.onclick = () => openLb(im.src, it.id, it.status === "done" && canEdit(it));
+  im.onclick = () => openLb(it.id);
   const doRm = async () => { if (!confirm("ลบรูปนี้?")) return; try { await api("remove", { id: it.id }); await refresh(); paintItems(); } catch (e) { toast(e.message, 1); } };
   const rm = c.querySelector(".rm"); if (rm) rm.onclick = doRm;
   if (it.status !== "done" || !canEdit(it)) return;
