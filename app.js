@@ -32,7 +32,7 @@ const isNight = () => { const h = new Date().getHours(); return h >= 18 || h < 6
 const isDark = () => theme === "dark" || (theme === "auto" && isNight());
 function applyTheme() {
   document.documentElement.setAttribute("data-theme", isDark() ? "dark" : "light");
-  let m = document.querySelector('meta[name=theme-color]'); if (m) m.content = isDark() ? "#12151B" : "#4F8FE0";
+  let m = document.querySelector('meta[name=theme-color]'); if (m) m.content = isDark() ? "#1F2631" : "#F7F9FB";
 }
 setInterval(() => { if (theme === "auto") applyTheme(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && theme === "auto") applyTheme(); });
@@ -253,12 +253,12 @@ function homeView() {
   $("#barbox").innerHTML = "";
   if (isAcc()) { $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow">แผนกบัญชี</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip">วันที่ ${dmy(today())}</span></div></div></div>${taxCard()}`; wireGo(); return; }
   const w = items.filter(i => i.status === "waiting" || i.status === "reading").length, ck = items.filter(i => i.status === "done").length, ot = items.filter(i => i.status === "done" && i.user !== me.user).length;
-  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow" translate="no">ChaCha APP</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${ot ? `<span class="chip">ของคนอื่น ${ot}</span>` : ""}${me.pend ? `<span class="chip">รออนุมัติ ${me.pend}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div></div>
+  $("#body").innerHTML = `<div class="hero"><div><div class="eyebrow" translate="no">ChaCha APP</div><h2>สวัสดี ${esc((me.name || "").split(" ")[0])}</h2><div class="chips"><span class="chip" id="hchip">วันที่ ${dmy(today())}</span>${ck ? `<span class="chip">รอตรวจ ${ck}</span>` : ""}${ot ? `<span class="chip">ของคนอื่น ${ot}</span>` : ""}${me.pend ? `<span class="chip">รออนุมัติ ${me.pend}</span>` : ""}${w ? `<span class="chip">กำลังอ่าน ${w}</span>` : ""}</div></div><div class="hodo" id="hodo"></div></div>
   ${menuGroup("tech", "แผนกช่าง · มิเตอร์", goCard("send", "camera", "ตรวจมิเตอร์", "ถ่าย/เลือกรูป ตัวอ่านกรอกเลขให้ แล้วตรวจและบันทึกลงชีท") + goCard("sum", "sheet", "สรุปเลขมิเตอร์", "ดูเลขของทุกมิเตอร์ทีละวัน รูปแบบเดียวกับฟอร์ม WeCom"))}
   ${hasTx() ? taxCard() : ""}
   ${me.role === "admin" ? menuGroup("adm", "ผู้ดูแลระบบ", goCard("adm", "users", `จัดการผู้ใช้${me.pend ? ` <span class="pbadge">${me.pend}</span>` : ""}`, me.pend ? `มี ${me.pend} รายการรออนุมัติ` : "อนุมัติรหัสพนักงานที่สมัครใหม่")) : ""}`;
   wireGo();
-  const setChip = t => { const e = $("#hchip"); if (e && tab === "home") e.textContent = t; };
+  const setChip = t => { const e = $("#hodo"), m = /^(\d+)\/(\d+)/.exec(t); if (e && m && tab === "home") e.innerHTML = `${odo(+m[1], +m[2])}<small>/ ${m[2]} มิเตอร์ที่จดวันนี้</small>`; };
   if (homeCnt.txt && homeCnt.d === today() && Date.now() - homeCnt.t < 60000) setChip(homeCnt.txt);   // ไม่ยิงซ้ำทุกครั้งที่รายการเปลี่ยน: อ่านชีททั้งแผ่นต่อครั้ง
   else api("summary", { date: today() }).then(j => { sumCache[j.date] = j; homeCnt = { t: Date.now(), d: today(), txt: `${j.rows.filter(r => r.cur).length}/${j.rows.length} มิเตอร์ที่จดวันนี้` }; setChip(homeCnt.txt); }).catch(() => {});
 }
@@ -791,9 +791,11 @@ function wireDel(dl) {
   upd();
 }
 /* หน้าตรวจทุกหน้า (มิเตอร์ ภาษีซื้อ ภาษีขาย) ใช้แถบสถานะและกล่องวางไฟล์แบบเดียวกัน */
+/* เลขแบบหน้าปัดมิเตอร์ (หลักสุดท้ายพื้นขาวเลขแดงเหมือนมิเตอร์จริง) */
+const odo = (n, total) => `<span class="odo" translate="no" role="img" aria-label="${n}">${String(n).padStart(Math.max(2, String(total).length), "0").split("").map(d => `<i aria-hidden="true">${d}</i>`).join("")}</span>`;
 function stageHero(label, saved, total, chips) {
   const pct = total ? saved / total : 0, circ = 2 * Math.PI * 38;
-  return `<div class="hero"><div><div class="eyebrow">${label}</div><h2>${saved}/${total} บันทึกแล้ว</h2><div class="chips">${chips.map(([t, n]) => `<span class="chip">${t} ${n}</span>`).join("")}</div></div>
+  return `<div class="hero"><div><div class="eyebrow">${label}</div><h2 class="odoh">${odo(saved, total)}<small>/ ${total} บันทึกแล้ว</small></h2><div class="chips">${chips.map(([t, n]) => `<span class="chip">${t} ${n}</span>`).join("")}</div></div>
   <svg class="ring" viewBox="0 0 92 92"><circle class="rb" cx="46" cy="46" r="38"/><circle class="rf" cx="46" cy="46" r="38" stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - pct)}"/><text x="46" y="52" text-anchor="middle">${Math.round(pct * 100)}%</text></svg></div>`;
 }
 const dropZone = (id, title, hint, file, accept, pick, btn) => `<div class="up" id="${id}">${ic("up", "big")}<b>${title}</b><div class="hint">${hint}</div><input type="file" id="${file}" accept="${accept}" multiple hidden><button class="btn sm" id="${pick}" style="margin:0 auto">${ic("camera", "s")}${btn}</button></div>`;
